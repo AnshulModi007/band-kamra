@@ -42,15 +42,12 @@ Resources:
       Handler: backend/lambda_function.lambda_handler
       FunctionUrlConfig:
         AuthType: NONE
-        Cors:
-          AllowOrigins:
-            - "*"
-          # OPTIONS is not listed here on purpose: Lambda answers the
-          # browser's preflight itself, and naming it is rejected as invalid.
-          AllowMethods:
-            - POST
-          AllowHeaders:
-            - content-type
+        # No Cors block on purpose.  lambda_function.py sets the CORS headers
+        # itself, so local_server.py behaves identically to the deployed
+        # function and there is one source of truth.  Configuring CORS here as
+        # well made Lambda emit two Access-Control-Allow-Origin headers, which
+        # browsers reject outright ("Failed to fetch") even though curl is
+        # happy with it.  The handler also answers the OPTIONS preflight.
       Events:
         Assess:
           Type: Api
