@@ -87,6 +87,10 @@ Resources:
         Variables:
           REMINDERS_TABLE: !Ref RemindersTable
           REMINDER_TIMEZONE: !Ref ReminderTimezone
+          # Only the NAME of the secret. The bot token itself is never an
+          # environment variable and never enters the repository: the function
+          # reads it from Secrets Manager at cold start.
+          TELEGRAM_SECRET_ID: band-kamra/telegram
       Policies:
         - DynamoDBReadPolicy:
             TableName: !Ref RemindersTable
@@ -95,6 +99,11 @@ Resources:
               Action:
                 - polly:SynthesizeSpeech
               Resource: "*"
+        - Statement:
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource: !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:band-kamra/telegram-*"
       Events:
         Nightly:
           Type: ScheduleV2

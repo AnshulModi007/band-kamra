@@ -23,9 +23,14 @@ can never drift apart.
 Environment variables (set by template.yaml):
     REMINDERS_TABLE      DynamoDB table holding the subscriptions
     REMINDER_TIMEZONE    informational, used only in log lines
-    TELEGRAM_BOT_TOKEN   optional.  If absent, the function does everything
-                         except the final send, and logs what it would have
-                         sent.  That makes it safe to test.
+    TELEGRAM_SECRET_ID   optional.  Name of the Secrets Manager secret holding
+                         {"bot_token": "..."}.  The token is never stored in
+                         an environment variable or in this repository: it is
+                         fetched at cold start and kept in memory only.  If the
+                         secret is missing or still holds the placeholder, the
+                         function does everything except the final send and
+                         logs what it would have sent, which makes it safe to
+                         invoke by hand.
 """
 
 import json
@@ -50,7 +55,7 @@ log.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
 
 TABLE_NAME = os.environ.get("REMINDERS_TABLE", "band-kamra-reminders")
 TIMEZONE = os.environ.get("REMINDER_TIMEZONE", "Asia/Kolkata")
-TELEGRAM_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_SECRET_ID = os.environ.get("TELEGRAM_SECRET_ID", "")
 
 # The threshold the reminder is built around.
 # 400 ppm is the US NRC 60-minute emergency exposure level - see SOURCES.md.
@@ -65,6 +70,41 @@ FALLBACK_VOICE = ("Aditi", "standard")
 
 _dynamodb = boto3.resource("dynamodb")
 _polly = boto3.client("polly")
+_secrets = boto3.client("secretsmanager")
+
+# Cached across invocations on a warm container so we call Secrets Manager
+# once per cold start rather than once per reminder.
+_token_cache = None
+
+
+def telegram_token():
+    """The bot token, read from Secrets Manager and held in memory only.
+
+    Returns "" when no secret is configured or it still holds the placeholder,
+    which puts the function into dry-run mode instead of failing.
+    """
+    global _token_cache
+    if _token_cache is not None:
+        return _token_cache
+
+    _token_cache = ""
+    if not TELEGRAM_SECRET_ID:
+        log.info("no TELEGRAM_SECRET_ID set, running in dry-run mode")
+        return _token_cache
+
+    try:
+        raw = _secrets.get_secret_value(SecretId=TELEGRAM_SECRET_ID)["SecretString"]
+        token = json.loads(raw).get("bot_token", "")
+        if token and "PLACEHOLDER" not in token:
+            _token_cache = token
+            log.info("loaded telegram token from %s", TELEGRAM_SECRET_ID)
+        else:
+            log.info("secret %s still holds a placeholder, dry-run mode",
+                     TELEGRAM_SECRET_ID)
+    except Exception as exc:          # noqa: BLE001
+        log.warning("could not read secret %s: %s", TELEGRAM_SECRET_ID, exc)
+
+    return _token_cache
 
 
 # --------------------------------------------------------------------------
@@ -227,8 +267,9 @@ def deliver(chat_id, text, audio):
     With no bot token configured this logs instead of sending, which is what
     makes the function safe to invoke by hand while testing.
     """
-    if not TELEGRAM_TOKEN:
-        log.info("DRY RUN, no TELEGRAM_BOT_TOKEN. chat=%s text=%s audio=%s bytes",
+    token = telegram_token()
+    if not token:
+        log.info("DRY RUN, no bot token. chat=%s text=%s audio=%s bytes",
                  chat_id, text, len(audio) if audio else 0)
         return "dry-run"
 
@@ -243,7 +284,7 @@ def deliver(chat_id, text, audio):
     )
 
     request = urllib.request.Request(
-        f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendVoice",
+        f"https://api.telegram.org/bot{token}/sendVoice",
         data=body,
         headers={"Content-Type": content_type},
         method="POST",
