@@ -224,3 +224,6 @@ __marimo__/
 
 # build output
 backend/*.zip
+
+# SAM build output
+.aws-sam/

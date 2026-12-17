@@ -8,6 +8,14 @@ Built for WeMakeDevs x AWS Winter Hacks, 17–20 December 2026.
 > teaching and warning tool built on a published physical model. If you can
 > afford a CO alarm, buy one.
 
+**Live API** (AWS Lambda, ap-south-1):
+
+```bash
+curl -X POST https://qnwgagbfgwghk7sld5nxcaniq40geflk.lambda-url.ap-south-1.on.aws/ \
+  -H "Content-Type: application/json" \
+  -d '{"length_m":3.5,"width_m":3.0,"height_m":3.0,"ventilation":"closed"}'
+```
+
 ---
 
 ## The problem
