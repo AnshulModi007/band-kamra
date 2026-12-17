@@ -1,0 +1,300 @@
+"""
+Band Kamra - the nightly bedtime reminder.
+
+EventBridge Scheduler fires this once a day at 22:30 IST.  For every person
+who has subscribed, it:
+
+  1. reads their room from DynamoDB,
+  2. runs the same CO model the web page uses, so the warning is about
+     *their* room and not a generic safety slogan,
+  3. turns the sentence into Hindi speech with Amazon Polly,
+  4. sends it to their phone as a voice note.
+
+Why a voice note and not a text message:
+the people most at risk from an angithi are not reliably literate in Hindi
+text on a phone screen, and a voice note plays in a room where several
+people can hear it.  The whole point of the project is that the warning has
+to arrive *before* someone falls asleep, in a form they will actually take in.
+
+Nothing here re-implements the physics.  It imports the same model.py that
+the API uses, so the number in the voice note and the number on the web page
+can never drift apart.
+
+Environment variables (set by template.yaml):
+    REMINDERS_TABLE      DynamoDB table holding the subscriptions
+    REMINDER_TIMEZONE    informational, used only in log lines
+    TELEGRAM_BOT_TOKEN   optional.  If absent, the function does everything
+                         except the final send, and logs what it would have
+                         sent.  That makes it safe to test.
+"""
+
+import json
+import logging
+import os
+import urllib.request
+import uuid
+
+import boto3
+
+from model import (
+    Room,
+    Fire,
+    EMISSION_FACTORS,
+    VENTILATION,
+    assess,
+)
+
+logging.basicConfig()
+log = logging.getLogger()
+log.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
+
+TABLE_NAME = os.environ.get("REMINDERS_TABLE", "band-kamra-reminders")
+TIMEZONE = os.environ.get("REMINDER_TIMEZONE", "Asia/Kolkata")
+TELEGRAM_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+
+# The threshold the reminder is built around.
+# 400 ppm is the US NRC 60-minute emergency exposure level - see SOURCES.md.
+# Below it a person has time to notice and react; above it they may not.
+ALERT_PPM = 400
+
+# Polly voices for Hindi.  Kajal is the neural hi-IN voice and sounds far
+# more natural; Aditi is the older standard voice and is the fallback if
+# neural is unavailable in the region.
+PRIMARY_VOICE = ("Kajal", "neural")
+FALLBACK_VOICE = ("Aditi", "standard")
+
+_dynamodb = boto3.resource("dynamodb")
+_polly = boto3.client("polly")
+
+
+# --------------------------------------------------------------------------
+# Reading the subscriptions
+# --------------------------------------------------------------------------
+
+def load_subscribers():
+    """Every active subscription.
+
+    A Scan reads the whole table, which is normally the wrong thing to do.
+    It is right here for two reasons: the table holds one short item per
+    subscriber, and this runs once a day.  A Query would need a partition
+    key we do not have a natural value for.  If this ever grew past a few
+    thousand subscribers, the fix is a GSI on a 'sendHour' attribute so each
+    scheduled run only reads the people due at that hour.
+    """
+    table = _dynamodb.Table(TABLE_NAME)
+    items, kwargs = [], {}
+
+    # Scan is paginated.  Keep asking until DynamoDB stops handing back a
+    # LastEvaluatedKey, otherwise we would silently reminder only page one.
+    while True:
+        response = table.scan(**kwargs)
+        items.extend(response.get("Items", []))
+        key = response.get("LastEvaluatedKey")
+        if not key:
+            break
+        kwargs["ExclusiveStartKey"] = key
+
+    active = [i for i in items if i.get("active", True)]
+    log.info("loaded %d subscriptions, %d active", len(items), len(active))
+    return active
+
+
+def _number(item, key, default):
+    """DynamoDB hands numbers back as Decimal.  The model wants floats."""
+    value = item.get(key)
+    if value is None:
+        return default
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+# --------------------------------------------------------------------------
+# Working out what to say
+# --------------------------------------------------------------------------
+
+def minutes_to_danger(item):
+    """How long this person's room takes to reach ALERT_PPM, or None.
+
+    None means the room never gets there with this fuel load and this much
+    ventilation, which is the good case.
+    """
+    room = Room(
+        length_m=_number(item, "length_m", 3.5),
+        width_m=_number(item, "width_m", 3.0),
+        height_m=_number(item, "height_m", 3.0),
+    )
+    fire = Fire(
+        fuel_mass_kg=_number(item, "fuel_mass_kg", 1.2),
+        burn_rate_kg_h=_number(item, "burn_rate_kg_h", 0.4),
+        emission_factor_g_kg=EMISSION_FACTORS["charcoal_calibrated"],
+    )
+    ventilation = str(item.get("ventilation", "closed"))
+    ach = VENTILATION.get(ventilation, VENTILATION["closed"])
+
+    result = assess(room, fire, ach)
+    crossing = result["crossings"].get(ALERT_PPM)
+    return (crossing or {}).get("minutes"), result
+
+
+def build_message(minutes):
+    """The sentence Polly will read, in Devanagari.
+
+    Devanagari rather than romanised Hinglish because Polly's hi-IN voices
+    pronounce the script correctly and mangle romanisation.
+    """
+    if minutes is None:
+        # Their room ventilates fast enough that it never reaches 400 ppm.
+        # Still worth a nudge, because the model assumes the window stays
+        # exactly as they described it.
+        return (
+            "नमस्ते। अगर आज रात अंगीठी जला रहे हैं, तो खिड़की थोड़ी खुली रखिए। "
+            "सोने से पहले अंगीठी बुझा दीजिए।"
+        )
+
+    return (
+        "नमस्ते। आज रात अंगीठी जलाकर मत सोइए। "
+        f"आपके कमरे में अंगीठी जलाने के सिर्फ़ {minutes} मिनट बाद हवा ख़तरनाक हो जाती है। "
+        "सोने से पहले अंगीठी बुझा दीजिए और खिड़की थोड़ी खोल दीजिए।"
+    )
+
+
+# --------------------------------------------------------------------------
+# Speaking it
+# --------------------------------------------------------------------------
+
+def speak(text):
+    """Hindi speech as MP3 bytes.
+
+    Tries the neural voice first and falls back to the standard one, because
+    neural Polly is not available in every region and a worse voice is much
+    better than no reminder.
+    """
+    for voice, engine in (PRIMARY_VOICE, FALLBACK_VOICE):
+        try:
+            response = _polly.synthesize_speech(
+                Text=text,
+                VoiceId=voice,
+                Engine=engine,
+                LanguageCode="hi-IN",
+                OutputFormat="mp3",
+            )
+            audio = response["AudioStream"].read()
+            log.info("synthesised %d bytes with %s/%s", len(audio), voice, engine)
+            return audio
+        except Exception as exc:          # noqa: BLE001 - fall through to backup
+            log.warning("polly %s/%s failed: %s", voice, engine, exc)
+
+    return None
+
+
+# --------------------------------------------------------------------------
+# Sending it
+# --------------------------------------------------------------------------
+
+def _multipart(fields, filename, payload):
+    """Build a multipart/form-data body by hand.
+
+    Lambda's Python runtime ships boto3 but not requests, and this is the
+    only HTTP call in the project, so adding a dependency layer just for it
+    is not worth it.
+    """
+    boundary = uuid.uuid4().hex
+    parts = []
+
+    for name, value in fields.items():
+        parts.append(
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="{name}"\r\n\r\n'
+            f"{value}\r\n".encode("utf-8")
+        )
+
+    parts.append(
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="voice"; filename="{filename}"\r\n'
+        f"Content-Type: audio/mpeg\r\n\r\n".encode("utf-8")
+    )
+    parts.append(payload)
+    parts.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
+
+
+def deliver(chat_id, text, audio):
+    """Send the voice note, plus the text as a caption so it is readable too.
+
+    With no bot token configured this logs instead of sending, which is what
+    makes the function safe to invoke by hand while testing.
+    """
+    if not TELEGRAM_TOKEN:
+        log.info("DRY RUN, no TELEGRAM_BOT_TOKEN. chat=%s text=%s audio=%s bytes",
+                 chat_id, text, len(audio) if audio else 0)
+        return "dry-run"
+
+    if audio is None:
+        log.warning("no audio for chat %s, skipping", chat_id)
+        return "no-audio"
+
+    body, content_type = _multipart(
+        {"chat_id": str(chat_id), "caption": text},
+        "band-kamra.mp3",
+        audio,
+    )
+
+    request = urllib.request.Request(
+        f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendVoice",
+        data=body,
+        headers={"Content-Type": content_type},
+        method="POST",
+    )
+
+    with urllib.request.urlopen(request, timeout=8) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+
+    return "sent" if payload.get("ok") else f"telegram-error:{payload}"
+
+
+# --------------------------------------------------------------------------
+# Entry point
+# --------------------------------------------------------------------------
+
+def lambda_handler(event, context):
+    """Called once a night by EventBridge Scheduler."""
+    log.info("nightly reminder run, timezone %s", TIMEZONE)
+
+    results = []
+    for item in load_subscribers():
+        user_id = item.get("userId", "unknown")
+        chat_id = item.get("chatId") or user_id
+
+        try:
+            minutes, detail = minutes_to_danger(item)
+            text = build_message(minutes)
+            audio = speak(text)
+            status = deliver(chat_id, text, audio)
+
+            results.append({
+                "userId": user_id,
+                "minutes_to_400ppm": minutes,
+                "peak_ppm": detail["peak_ppm"],
+                "status": status,
+            })
+
+        except Exception as exc:          # noqa: BLE001
+            # One person's bad data must not stop everybody else's reminder.
+            log.exception("reminder failed for %s", user_id)
+            results.append({"userId": user_id, "status": f"error:{exc}"})
+
+    sent = sum(1 for r in results if r["status"] in ("sent", "dry-run"))
+    log.info("done: %d/%d reminders", sent, len(results))
+
+    return {"sent": sent, "total": len(results), "results": results}
+
+
+if __name__ == "__main__":
+    # Local smoke test, no AWS needed for the model part:
+    #   python backend/reminder.py
+    for mins in (19, None):
+        print(f"\n--- {mins} minutes ---")
+        print(build_message(mins))
