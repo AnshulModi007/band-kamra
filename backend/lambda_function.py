@@ -1,0 +1,263 @@
+"""
+Band Kamra - AWS Lambda handler.
+
+Takes a room description from the web page, runs the CO model, and returns
+everything the front end needs to draw the graph and show the warning.
+
+Request (POST, JSON body):
+    {
+      "length_m": 3.5,
+      "width_m": 3.0,
+      "height_m": 3.0,
+      "fuel_mass_kg": 1.2,          optional, default 1.2
+      "burn_rate_kg_h": 0.4,        optional, default 0.4
+      "ventilation": "closed",      sealed | closed | window_ajar | window_open
+      "hours": 8                    optional, how far ahead to plot
+    }
+
+Response:
+    {
+      "ok": true,
+      "room_volume_m3": 31.5,
+      "peak_ppm": 1806,
+      "worst_level": "LETHAL",
+      "crossings": { "400": {"minutes": 19, ...}, ... },
+      "headline": { "hi": "...", "en": "..." },
+      "curve": { "hours": [...], "ppm": [...] },
+      "thresholds": [...],
+      "comparison": { "sealed": 2850, "closed": 1806, ... },
+      "disclaimer": "..."
+    }
+
+Deploy: zip this file together with model.py at the root of the archive.
+        python backend/build.py   does that for you.
+"""
+
+import json
+
+from model import (
+    Room,
+    Fire,
+    EMISSION_FACTORS,
+    VENTILATION,
+    THRESHOLDS,
+    assess,
+    curve,
+    peak_ppm,
+)
+
+DISCLAIMER = (
+    "Band Kamra estimates risk from published averages. "
+    "It is not a substitute for a carbon monoxide detector."
+)
+
+# Sanity limits. Anything outside these is a typo or someone poking the API.
+LIMITS = {
+    "length_m":       (0.5, 20.0),
+    "width_m":        (0.5, 20.0),
+    "height_m":       (1.5, 10.0),
+    "fuel_mass_kg":   (0.05, 20.0),
+    "burn_rate_kg_h": (0.05, 5.0),
+    "hours":          (1.0, 24.0),
+}
+
+CORS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "POST,OPTIONS",
+    "Content-Type": "application/json",
+}
+
+
+# --------------------------------------------------------------------------
+# Input handling
+# --------------------------------------------------------------------------
+
+def _number(payload: dict, key: str, default=None) -> float:
+    """Pull one number out of the request and check it is sane."""
+    raw = payload.get(key, default)
+    if raw is None:
+        raise ValueError(f"'{key}' is required")
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        raise ValueError(f"'{key}' must be a number, got {raw!r}")
+
+    low, high = LIMITS[key]
+    if not (low <= value <= high):
+        raise ValueError(f"'{key}' must be between {low} and {high}, got {value}")
+    return value
+
+
+def parse_request(payload: dict):
+    """Turn the JSON body into a Room, a Fire, and a ventilation setting."""
+    room = Room(
+        length_m=_number(payload, "length_m"),
+        width_m=_number(payload, "width_m"),
+        height_m=_number(payload, "height_m"),
+    )
+
+    fire = Fire(
+        fuel_mass_kg=_number(payload, "fuel_mass_kg", 1.2),
+        burn_rate_kg_h=_number(payload, "burn_rate_kg_h", 0.4),
+        emission_factor_g_kg=EMISSION_FACTORS["charcoal_calibrated"],
+    )
+
+    setting = payload.get("ventilation", "closed")
+    if setting not in VENTILATION:
+        raise ValueError(
+            f"'ventilation' must be one of {sorted(VENTILATION)}, got {setting!r}"
+        )
+
+    hours = _number(payload, "hours", 8.0)
+    return room, fire, setting, hours
+
+
+# --------------------------------------------------------------------------
+# The human-readable warning
+# --------------------------------------------------------------------------
+
+def build_headline(result: dict) -> dict:
+    """One sentence a worried person can act on, in Hindi and English.
+
+    Keyed off the first time the room crosses 400 ppm, the emergency exposure
+    level, because that is the point where this stops being a comfort issue.
+    """
+    crossings = result["crossings"]
+    critical = crossings.get(400) or crossings.get(800)
+
+    if critical:
+        mins = critical["minutes"]
+        return {
+            "hi": f"{mins} minute baad is kamre ki hawa khatarnak ho jayegi. "
+                  f"Sone se pehle angithi bujha dein.",
+            "en": f"The air in this room becomes dangerous after {mins} minutes. "
+                  f"Put the angithi out before you sleep.",
+            "severity": "critical",
+        }
+
+    danger = crossings.get(87)
+    if danger:
+        mins = danger["minutes"]
+        return {
+            "hi": f"{mins} minute baad hawa kharab ho jayegi. "
+                  f"Khidki thodi aur kholein.",
+            "en": f"The air gets unhealthy after {mins} minutes. "
+                  f"Open the window wider.",
+            "severity": "warning",
+        }
+
+    return {
+        "hi": "Is ventilation ke saath hawa theek rehti hai. "
+              "Phir bhi khidki thodi khuli rakhein.",
+        "en": "With this much ventilation the air stays within guidelines. "
+              "Still keep a window open.",
+        "severity": "ok",
+    }
+
+
+def ventilation_comparison(room: Room, fire: Fire) -> dict:
+    """Peak ppm for every ventilation setting.
+
+    This is the point of the whole app: show that one open window changes
+    the answer by a factor of ten.
+    """
+    return {
+        name: round(peak_ppm(room, fire, ach))
+        for name, ach in VENTILATION.items()
+    }
+
+
+# --------------------------------------------------------------------------
+# Lambda entry point
+# --------------------------------------------------------------------------
+
+def _reply(status: int, body: dict) -> dict:
+    return {"statusCode": status, "headers": CORS, "body": json.dumps(body)}
+
+
+def lambda_handler(event, context):
+    # Browsers send a preflight OPTIONS request before a cross-origin POST.
+    method = (
+        event.get("requestContext", {}).get("http", {}).get("method")
+        or event.get("httpMethod")
+    )
+    if method == "OPTIONS":
+        return _reply(200, {"ok": True})
+
+    # The body arrives as a JSON string from API Gateway, but as a plain dict
+    # when you hit Test in the Lambda console. Accept both.
+    body = event.get("body", event)
+    if isinstance(body, str):
+        try:
+            body = json.loads(body or "{}")
+        except json.JSONDecodeError:
+            return _reply(400, {"ok": False, "error": "body is not valid JSON"})
+    if not isinstance(body, dict):
+        return _reply(400, {"ok": False, "error": "body must be a JSON object"})
+
+    try:
+        room, fire, setting, hours = parse_request(body)
+    except ValueError as exc:
+        return _reply(400, {"ok": False, "error": str(exc)})
+
+    ach = VENTILATION[setting]
+    result = assess(room, fire, ach)
+    times, ppm = curve(room, fire, ach, hours=hours)
+
+    result.update({
+        "ok": True,
+        "ventilation": setting,
+        "emission_factor_g_kg": fire.emission_factor_g_kg,
+        "headline": build_headline(result),
+        "comparison": ventilation_comparison(room, fire),
+        "curve": {
+            "hours": [round(t, 3) for t in times],
+            "ppm": [round(p, 1) for p in ppm],
+        },
+        "thresholds": [
+            {"ppm": p, "level": lvl, "message": msg} for p, lvl, msg in THRESHOLDS
+        ],
+        "disclaimer": DISCLAIMER,
+    })
+
+    # crossings is keyed by int, which is fine in Python but becomes a string
+    # key in JSON. Make that explicit so the front end knows what to expect.
+    result["crossings"] = {str(k): v for k, v in result["crossings"].items()}
+
+    return _reply(200, result)
+
+
+# --------------------------------------------------------------------------
+# Run locally:  python backend/lambda_function.py
+# --------------------------------------------------------------------------
+
+if __name__ == "__main__":
+    import sys
+    import os
+
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "model"))
+
+    sample = {
+        "length_m": 3.5,
+        "width_m": 3.0,
+        "height_m": 3.0,
+        "fuel_mass_kg": 1.2,
+        "ventilation": "closed",
+    }
+    response = lambda_handler({"body": json.dumps(sample)}, None)
+    parsed = json.loads(response["body"])
+
+    print(f"status            : {response['statusCode']}")
+    print(f"room              : {parsed['room_volume_m3']} m3")
+    print(f"peak              : {parsed['peak_ppm']} ppm  [{parsed['worst_level']}]")
+    print(f"headline (hi)     : {parsed['headline']['hi']}")
+    print(f"headline (en)     : {parsed['headline']['en']}")
+    print(f"curve points      : {len(parsed['curve']['ppm'])}")
+    print("comparison        :")
+    for name, value in parsed["comparison"].items():
+        print(f"    {name:>12} -> {value:>5} ppm")
+
+    print("\nbad input check:")
+    bad = lambda_handler({"body": json.dumps({"length_m": 500})}, None)
+    print(f"    status {bad['statusCode']}: {json.loads(bad['body'])['error']}")
