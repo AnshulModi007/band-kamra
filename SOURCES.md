@@ -21,10 +21,19 @@ because poor air supply is exactly what produces CO instead of CO2.
 | Charcoal, barbecue grills (retort-kiln charcoal) | 157 ± 64, and 219 ± 45 in a second test | [Particulate and gaseous emissions from charcoal combustion in barbecue grills](https://www.researchgate.net/publication/324831017_Particulate_and_gaseous_emissions_from_charcoal_combustion_in_barbecue_grills) |
 | Charcoal, smouldering combustion | 98–495 mg/g, i.e. 98–495 g/kg | [Toxic emissions from smouldering combustion of woody biomass and derived char](https://www.researchgate.net/publication/333496285_Toxic_emissions_from_smouldering_combustion_of_woody_biomass_and_derived_char_with_a_case_study_of_CO_build-up_in_an_ISO_container) |
 
-**Value used in the model:** `EF_charcoal = 200 g/kg`, with a low case of 100 and
+**Value used in the model:** `EF_charcoal = 130 g/kg`, with a low case of 35 and
 a high case of 350 shown as an uncertainty band on the graph.
-Chosen because it sits mid-range across the studies above and close to the
-angithi-type stove figure, which is the fuel this app is actually about.
+
+This is **not** the midpoint of the published range. It is back-solved from the
+BAM/BfR chamber experiment in section 5: burning 800 g of charcoal in a 19 m³
+chamber produced over 3,000 ppm in about two hours, which implies an emission
+factor of **108–151 g/kg** depending on the chamber's air-change rate. We take
+130 g/kg, the middle of that calibrated window, which also sits comfortably
+inside the independently published 35–198 g/kg range for Asian charcoal stoves.
+
+Calibrating against a measured result is more defensible than picking a number
+out of a range that spans more than a factor of ten. `validate()` in
+`model/model.py` prints this calculation every time it runs.
 
 ---
 
