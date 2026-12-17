@@ -84,13 +84,15 @@ def telegram_token():
     which puts the function into dry-run mode instead of failing.
     """
     global _token_cache
-    if _token_cache is not None:
+    # Only a successful read is cached.  Caching a failure would mean a warm
+    # container that started before the secret was filled in could never pick
+    # the token up, which is exactly the trap this fell into once already.
+    if _token_cache:
         return _token_cache
 
-    _token_cache = ""
     if not TELEGRAM_SECRET_ID:
         log.info("no TELEGRAM_SECRET_ID set, running in dry-run mode")
-        return _token_cache
+        return ""
 
     try:
         raw = _secrets.get_secret_value(SecretId=TELEGRAM_SECRET_ID)["SecretString"]
@@ -98,13 +100,13 @@ def telegram_token():
         if token and "PLACEHOLDER" not in token:
             _token_cache = token
             log.info("loaded telegram token from %s", TELEGRAM_SECRET_ID)
-        else:
-            log.info("secret %s still holds a placeholder, dry-run mode",
-                     TELEGRAM_SECRET_ID)
+            return _token_cache
+        log.info("secret %s still holds a placeholder, dry-run mode",
+                 TELEGRAM_SECRET_ID)
     except Exception as exc:          # noqa: BLE001
         log.warning("could not read secret %s: %s", TELEGRAM_SECRET_ID, exc)
 
-    return _token_cache
+    return ""
 
 
 # --------------------------------------------------------------------------
