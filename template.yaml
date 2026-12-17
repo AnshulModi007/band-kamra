@@ -1,0 +1,120 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+
+Description: >
+  Band Kamra - carbon monoxide safety alerts for closed rooms heated by an
+  angithi or a gas heater. Built for WeMakeDevs x AWS Winter Hacks 2026.
+
+  Defined with AWS SAM so the whole architecture is one reviewable file.
+  Run it locally with:   sam local start-api --port 8787
+  Deploy it with:        sam deploy --guided
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 10
+    MemorySize: 256
+    Architectures:
+      - arm64
+    Environment:
+      Variables:
+        LOG_LEVEL: INFO
+
+Parameters:
+  ReminderTimezone:
+    Type: String
+    Default: Asia/Kolkata
+    Description: Timezone the nightly reminders are scheduled in.
+
+Resources:
+
+  # ----------------------------------------------------------------------
+  # The CO model, behind a public HTTPS endpoint.
+  # The web page POSTs a room description and gets back the curve, the
+  # threshold crossings and a bilingual warning.
+  # ----------------------------------------------------------------------
+  AssessFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: band-kamra-api
+      Description: Runs the well-mixed-room CO mass balance for one scenario.
+      CodeUri: ./
+      Handler: backend/lambda_function.lambda_handler
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins:
+            - "*"
+          # OPTIONS is not listed here on purpose: Lambda answers the
+          # browser's preflight itself, and naming it is rejected as invalid.
+          AllowMethods:
+            - POST
+          AllowHeaders:
+            - content-type
+      Events:
+        Assess:
+          Type: Api
+          Properties:
+            Path: /assess
+            Method: post
+        Preflight:
+          Type: Api
+          Properties:
+            Path: /assess
+            Method: options
+
+  # ----------------------------------------------------------------------
+  # Who wants a bedtime reminder, and when.
+  # On demand billing so it costs nothing when nobody is using it.
+  # ----------------------------------------------------------------------
+  RemindersTable:
+    Type: AWS::Serverless::SimpleTable
+    Properties:
+      TableName: band-kamra-reminders
+      PrimaryKey:
+        Name: userId
+        Type: String
+
+  # ----------------------------------------------------------------------
+  # Fires at bedtime, speaks the warning in Hindi with Polly, and sends it
+  # to the user's phone.
+  # ----------------------------------------------------------------------
+  ReminderFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: band-kamra-reminder
+      Description: Sends the nightly Hindi voice reminder.
+      CodeUri: ./
+      Handler: backend/reminder.lambda_handler
+      Environment:
+        Variables:
+          REMINDERS_TABLE: !Ref RemindersTable
+          REMINDER_TIMEZONE: !Ref ReminderTimezone
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref RemindersTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - polly:SynthesizeSpeech
+              Resource: "*"
+      Events:
+        Nightly:
+          Type: ScheduleV2
+          Properties:
+            # 22:30 IST, which is 17:00 UTC.
+            ScheduleExpression: cron(0 17 * * ? *)
+            ScheduleExpressionTimezone: UTC
+
+Outputs:
+  ApiUrl:
+    Description: POST a room description here.
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/assess"
+
+  FunctionUrl:
+    Description: Direct Lambda function URL, used by the web page.
+    Value: !GetAtt AssessFunctionUrl.FunctionUrl
+
+  RemindersTableName:
+    Description: DynamoDB table holding reminder subscriptions.
+    Value: !Ref RemindersTable
