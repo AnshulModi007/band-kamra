@@ -85,6 +85,8 @@
     color:var(--text);font:inherit;font-size:15px;
   }
   .field input:focus{outline:none;border-color:var(--ember)}
+  .field input.bad,.field input.bad:focus{border-color:#ff6b5a}
+  .field .hint{font-size:12px;color:#ff8a7a;margin-top:5px;line-height:1.35}
 
   .vent-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
   .vent-head .val{color:var(--ember);font-weight:600;font-size:14px}
@@ -749,13 +751,38 @@ function render(data) {
   setAnim(data);
 }
 
-function showError(message) {
+// title + text, shown above the form; the old answer is greyed out so it is never read as the answer for new inputs
+function showError(title, text) {
   const box = $("error");
   box.hidden = false;
-  box.innerHTML = `<b>API se baat nahi ho paa rahi.</b><br>${message}
-    <code>python backend/local_server.py</code>
-    Ya API_URL ko apne Lambda Function URL se badal dein.`;
+  box.innerHTML = `<b></b><br><span></span>`;
+  box.querySelector("b").textContent = title;
+  box.querySelector("span").textContent = text;
   $("verdict").className = "loading";
+}
+
+/* ---------- check the inputs before asking the server ---------- */
+const FIELDS = {
+  length_m:     { name: "Lambai",  unit: "m" },
+  width_m:      { name: "Chaudai", unit: "m" },
+  height_m:     { name: "Unchai",  unit: "m" },
+  fuel_mass_kg: { name: "Koyla",   unit: "kg" },
+  t_out_c:      { name: "Bahar ka taapmaan", unit: "°C" },
+};
+function validate() {
+  let bad = [];
+  for (const [id, f] of Object.entries(FIELDS)) {
+    const el = $(id), v = parseFloat(el.value), lo = +el.min, hi = +el.max;
+    let hint = el.parentElement.querySelector(".hint");
+    const ok = Number.isFinite(v) && v >= lo && v <= hi;
+    el.classList.toggle("bad", !ok);
+    el.setAttribute("aria-invalid", String(!ok));
+    if (ok) { if (hint) hint.remove(); continue; }
+    if (!hint) { hint = document.createElement("div"); hint.className = "hint"; el.parentElement.appendChild(hint); }
+    hint.textContent = `${lo} se ${hi} ${f.unit} ke beech likhein`;
+    bad.push(f.name);
+  }
+  return bad;
 }
 
 /* ---------- talk to the API ---------- */
@@ -772,6 +799,13 @@ async function check() {
     hours:         8
   };
 
+  const bad = validate();
+  if (bad.length) {
+    showError(`${bad.join(", ")} sahi nahi ${bad.length > 1 ? "hain" : "hai"}.`,
+      "Band Kamra ghar ke ek kamre ke liye bana hai: lambai aur chaudai 0.5–20 m, unchai 1.5–10 m, koyla 0.05–20 kg. Laal box theek karein, jawab apne aap aa jayega.");
+    return;
+  }
+
   try {
     const res  = await fetch(API_URL, {
       method: "POST",
@@ -779,11 +813,11 @@ async function check() {
       body: JSON.stringify(body)
     });
     const data = await res.json();
-    if (!data.ok) { showError(data.error); return; }
+    if (!data.ok) { showError("Yeh value nahi chalegi.", data.error); return; }
     $("error").hidden = true;
     render(data);
   } catch (err) {
-    showError(err.message);
+    showError("Server tak nahi pahunch paaye.", "Internet check karke page dobara kholein (Ctrl+Shift+R).");
   }
 }
 
