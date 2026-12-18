@@ -241,5 +241,83 @@ class Sensitivity(unittest.TestCase):
             self.assertTrue(lo <= out["baseline_peak_ppm"] <= hi)
 
 
+
+class IndependentCheck(unittest.TestCase):
+    """The closed-form answers, checked against a different method.
+
+    A 4th-order Runge-Kutta integration of the raw mass balance,
+    V dC/dt = E(t) - ACH*V*C, with 1-second steps.  It shares no formula with
+    the analytic solution, so agreement means the algebra is right, not just
+    self-consistent.  Plus the default room worked by hand.
+    """
+
+    @staticmethod
+    def _rk4(volume, ach, segments, t_end, dt=1 / 3600):
+        def emission(t):
+            t0 = 0.0
+            for duration, e in segments:
+                if t < t0 + duration:
+                    return e
+                t0 += duration
+            return 0.0
+        f = lambda t, c: (emission(t) - ach * volume * c) / volume
+        c, t, out = 0.0, 0.0, []
+        while t < t_end - 1e-12:
+            k1 = f(t, c); k2 = f(t + dt / 2, c + dt / 2 * k1)
+            k3 = f(t + dt / 2, c + dt / 2 * k2); k4 = f(t + dt, c + dt * k3)
+            c += dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4); t += dt
+            out.append((t, c))
+        return out
+
+    def setUp(self):
+        self.room = m.Room(3.5, 3.0, 3.0)
+        self.fire = m.Fire(1.2, 0.4, 130.0)
+
+    def test_constant_fire_matches_numerical_integration(self):
+        for ach in m.VENTILATION.values():
+            num = self._rk4(self.room.volume_m3, ach,
+                            [(self.fire.burn_duration_h, self.fire.emission_mg_h)], 8.0)
+            for t, c in num[::120]:
+                self.assertAlmostEqual(m.mgm3_to_ppm(c),
+                                       m.concentration_ppm(t, self.room, self.fire, ach),
+                                       delta=0.5)
+
+    def test_crossing_time_matches_numerical_integration(self):
+        num = self._rk4(self.room.volume_m3, 0.7,
+                        [(self.fire.burn_duration_h, self.fire.emission_mg_h)], 1.0)
+        t_num = next(t for t, c in num if m.mgm3_to_ppm(c) >= 400)
+        self.assertAlmostEqual(m.time_to_ppm(400, self.room, self.fire, 0.7) * 60,
+                               t_num * 60, delta=0.05)
+
+    def test_smouldering_profile_matches_numerical_integration(self):
+        segs = m.smouldering_segments(self.fire)
+        num = self._rk4(self.room.volume_m3, 0.7, segs, 8.0)
+        for t, c in num[::120]:
+            self.assertAlmostEqual(m.mgm3_to_ppm(c),
+                                   m.concentration_segments_ppm(t, self.room, segs, 0.7),
+                                   delta=0.5)
+        t_num = next(t for t, c in num if m.mgm3_to_ppm(c) >= 400)
+        self.assertAlmostEqual(m.time_to_ppm_segments(400, self.room, segs, 0.7) * 60,
+                               t_num * 60, delta=0.05)
+
+    def test_default_room_by_hand(self):
+        # E = 130 g/kg x 0.4 kg/h = 52 g/h; C_ss = 52000 / (0.7 x 31.5) = 2358 mg/m3
+        # = 2358 x 24.45 / 28.01 = 2059 ppm; t = -ln(1 - 400/2059) / 0.7 h = 18.5 min
+        c_ss_ppm = 52000 / (0.7 * 31.5) * 24.45 / 28.01
+        self.assertAlmostEqual(c_ss_ppm, 2058.6, delta=0.5)
+        self.assertAlmostEqual(-math.log(1 - 400 / c_ss_ppm) / 0.7 * 60, 18.5, delta=0.05)
+        self.assertEqual(m.assess(self.room, self.fire, 0.7)["crossings"][400]["minutes"], 19)
+        self.assertAlmostEqual(c_ss_ppm * (1 - math.exp(-0.7 * 3.0)),
+                               m.peak_ppm(self.room, self.fire, 0.7), delta=0.5)
+
+    def test_molar_volume_is_ideal_gas_at_25C(self):
+        self.assertAlmostEqual(8.314462 * 298.15 / 101325 * 1000, m.MOLAR_VOLUME_L, delta=0.03)
+
+    def test_stack_effect_by_hand(self):
+        # BS 5925: Q = Cd A / 3 sqrt(g h dT / T_mean), 0.81 m x 1.2 m gap, 20 C in, 8 C out
+        q = 0.61 * 0.81 * 1.2 / 3 * math.sqrt(9.81 * 1.2 * 12 / 287.15)
+        self.assertAlmostEqual(m.stack_flow_m3s(0.81, 1.2, 20, 8), q, places=9)
+
+
 if __name__ == "__main__":
     unittest.main()

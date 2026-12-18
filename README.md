@@ -195,6 +195,10 @@ WHO indoor air quality guidelines and US NRC emergency exposure levels:
 
 ## Architecture
 
+![Band Kamra architecture](docs/architecture.png)
+
+The same, as text:
+
 ```
   Web page ──POST──▶ Lambda  band-kamra-api ──▶ model.py
                      (Function URL)              curve · Monte Carlo band
@@ -256,7 +260,7 @@ it — so local behaviour and deployed behaviour are the same code.
 python model/model.py               # validation against the chamber experiment
 ```
 
-**Tests** — 36 of them, standard library only, no AWS needed:
+**Tests** — 42 of them, standard library only, no AWS needed:
 
 ```bash
 python -m unittest discover -s tests -v
@@ -268,6 +272,10 @@ threshold inversion lands exactly on its target, the bisection returns the
 true boundary, the stack-effect gap inverts back to the same flow, colder
 nights need smaller gaps, the Monte Carlo band is ordered and repeatable, and
 the calibrated emission factor still sits inside the chamber-implied range.
+The closed-form answers are also checked against a different method: a
+Runge-Kutta (RK4) integration of the raw mass balance with 1-second steps,
+which agrees to within 0.1 ppm and 0.05 minutes, including the smouldering
+profile. The default room is worked by hand in a test as well (18.5 min).
 The Telegram conversation is tested against an in-memory DynamoDB.
 
 **Deploy:**
@@ -322,7 +330,7 @@ backend/local_server.py     local dev server wrapping the real handler
 backend/build.py            builds the deployment zip
 frontend/index.html         the web page, one file (includes the 3D room)
 template.yaml               full architecture as AWS SAM
-tests/                      36 tests: physics, inversions, Monte Carlo, bot
+tests/                      42 tests: physics, inversions, Monte Carlo, bot
 SOURCES.md                  every number, with citation
 ```
 

@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1100" viewBox="0 0 1800 1100" font-family="Segoe UI, Inter, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3b3f47"/></marker>
+    <marker id="d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a8f98"/></marker>
+    <style>
+      .t{font-size:19px;font-weight:700;fill:#1d2026}
+      .s{font-size:13.5px;fill:#4a4f58}
+      .l{font-size:13px;fill:#3b3f47}
+      .lane{font-size:12.5px;font-weight:700;letter-spacing:.08em;fill:#8a5a2b}
+      .e{stroke:#3b3f47;stroke-width:2;fill:none;marker-end:url(#a)}
+      .dash{stroke:#8a8f98;stroke-width:1.8;fill:none;stroke-dasharray:6 5;marker-end:url(#d)}
+      .lbl{font-size:12.5px;fill:#3b3f47;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+    </style>
+  </defs>
+  <rect width="1800" height="1100" fill="#ffffff"/>
+  <text x="40" y="44" font-size="28" font-weight="800" fill="#1d2026">Band Kamra — architecture</text>
+  <text x="40" y="72" class="s">One AWS SAM stack (template.yaml), region ap-south-1 (Mumbai). Every box below is created by that template, except the page upload to S3 and the two external services.</text>
+
+  <!-- AWS boundary -->
+  <rect x="360" y="96" width="1110" height="930" rx="14" fill="#fbf8f3" stroke="#d9c7ac" stroke-width="2"/>
+  <text x="380" y="124" font-size="15" font-weight="700" fill="#8a5a2b">AWS · ap-south-1</text>
+
+  <!-- lane labels -->
+  <text x="420" y="168" class="lane">1 · CHECK A ROOM</text>
+  <text x="420" y="388" class="lane">2 · SIGN UP ON TELEGRAM</text>
+  <text x="420" y="688" class="lane">3 · NIGHTLY VOICE REMINDER</text>
+  <text x="420" y="918" class="lane">4 · MONITORING</text>
+
+  <!-- outside, left -->
+  <g><rect x="40" y="180" width="260" height="90" rx="12" fill="#eef1f5" stroke="#b9c0cb"/>
+    <text x="60" y="215" class="t">Browser</text><text x="60" y="240" class="s">phone or laptop</text><text x="60" y="258" class="s">3D room, chart, verdict</text></g>
+  <g><rect x="40" y="410" width="260" height="90" rx="12" fill="#eef1f5" stroke="#b9c0cb"/>
+    <text x="60" y="445" class="t">Telegram app</text><text x="60" y="470" class="s">/start, three buttons,</text><text x="60" y="488" class="s">Hindi voice note at night</text></g>
+  <g><rect x="40" y="620" width="260" height="90" rx="12" fill="#f3f3f3" stroke="#b9c0cb" stroke-dasharray="5 4"/>
+    <text x="60" y="655" class="t">Telegram Bot API</text><text x="60" y="680" class="s">external service</text></g>
+  <g><rect x="40" y="940" width="260" height="80" rx="12" fill="#eef1f5" stroke="#b9c0cb"/>
+    <text x="60" y="975" class="t">Your email</text><text x="60" y="999" class="s">alarm notifications</text></g>
+
+  <!-- lane 1 -->
+  <g><rect x="420" y="180" width="280" height="90" rx="12" fill="#ffffff" stroke="#7aa116" stroke-width="2"/>
+    <text x="440" y="215" class="t">Amazon S3</text><text x="440" y="240" class="s">static website: index.html</text><text x="440" y="258" class="s">(one file, three.js from CDN)</text></g>
+  <g><rect x="780" y="180" width="300" height="90" rx="12" fill="#ffffff" stroke="#e07b00" stroke-width="2"/>
+    <text x="800" y="215" class="t" font-size="17">Lambda · band-kamra-api</text><text x="800" y="240" class="s">Function URL, Python 3.12</text><text x="800" y="258" class="s">curve, band, design, tornado</text></g>
+
+  <!-- lane 2 -->
+  <g><rect x="420" y="400" width="280" height="110" rx="12" fill="#ffffff" stroke="#c7254e" stroke-width="2"/>
+    <text x="440" y="435" class="t">Secrets Manager</text><text x="440" y="460" class="s">band-kamra/telegram: bot token</text><text x="440" y="478" class="s">band-kamra/webhook: header</text><text x="440" y="496" class="s">secret (generated, never seen)</text></g>
+  <g><rect x="780" y="410" width="300" height="90" rx="12" fill="#ffffff" stroke="#e07b00" stroke-width="2"/>
+    <text x="800" y="445" class="t" font-size="17">Lambda · band-kamra-telegram</text><text x="800" y="470" class="s">Function URL webhook,</text><text x="800" y="488" class="s">checks the secret header</text></g>
+  <g><rect x="780" y="560" width="300" height="90" rx="12" fill="#ffffff" stroke="#3b48cc" stroke-width="2"/>
+    <text x="800" y="595" class="t">DynamoDB</text><text x="800" y="620" class="s">band-kamra-reminders: room,</text><text x="800" y="638" class="s">coal, window, rounded location</text></g>
+
+  <!-- lane 3 -->
+  <g><rect x="420" y="700" width="280" height="90" rx="12" fill="#ffffff" stroke="#c7254e" stroke-width="2"/>
+    <text x="440" y="735" class="t">EventBridge Scheduler</text><text x="440" y="760" class="s">cron 17:00 UTC</text><text x="440" y="778" class="s">= 22:30 IST, every night</text></g>
+  <g><rect x="780" y="700" width="300" height="90" rx="12" fill="#ffffff" stroke="#e07b00" stroke-width="2"/>
+    <text x="800" y="735" class="t" font-size="17">Lambda · band-kamra-reminder</text><text x="800" y="760" class="s">minutes to danger for each</text><text x="800" y="778" class="s">subscriber's own room</text></g>
+  <g><rect x="1150" y="700" width="280" height="90" rx="12" fill="#ffffff" stroke="#01a88d" stroke-width="2"/>
+    <text x="1170" y="735" class="t">Amazon Polly</text><text x="1170" y="760" class="s">Kajal, hi-IN: Hindi speech</text><text x="1170" y="778" class="s">for the voice note</text></g>
+
+  <!-- model -->
+  <g><rect x="1150" y="180" width="280" height="470" rx="12" fill="#fff6ea" stroke="#e07b00" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="1170" y="215" class="t">model.py</text><text x="1170" y="238" class="s">shared physics, standard library</text>
+    <text x="1170" y="276" class="l" font-weight="700">Well-mixed room (CSTR)</text>
+    <text x="1170" y="298" class="l">V dC/dt = E − ACH·V·C</text>
+    <text x="1170" y="320" class="l">C(t) = C_ss (1 − e^(−ACH·t))</text>
+    <text x="1170" y="342" class="l">C_ss = E / (ACH·V)</text>
+    <text x="1170" y="364" class="l">E = EF × burn rate</text>
+    <text x="1170" y="400" class="l" font-weight="700">Minutes to 400 ppm</text>
+    <text x="1170" y="422" class="l">t = −ln(1 − C/C_ss) / ACH</text>
+    <text x="1170" y="444" class="l">ppm = mg/m³ × 24.45 / 28.01</text>
+    <text x="1170" y="480" class="l" font-weight="700">Also</text>
+    <text x="1170" y="502" class="l">Monte Carlo band (150 runs)</text>
+    <text x="1170" y="524" class="l">stack-effect window design</text>
+    <text x="1170" y="546" class="l">  Q = Cd·A/3 · √(g·h·ΔT/T)</text>
+    <text x="1170" y="568" class="l">smouldering phase, tornado</text>
+    <text x="1170" y="604" class="s">checked against a numerical</text>
+    <text x="1170" y="622" class="s">(RK4) solution in the tests</text></g>
+
+  <!-- lane 4 -->
+  <g><rect x="420" y="930" width="280" height="80" rx="12" fill="#ffffff" stroke="#c7254e" stroke-width="2"/>
+    <text x="440" y="964" class="t">SNS · band-kamra-alerts</text><text x="440" y="988" class="s">email subscription</text></g>
+  <g><rect x="780" y="930" width="300" height="80" rx="12" fill="#ffffff" stroke="#c7254e" stroke-width="2"/>
+    <text x="800" y="964" class="t">CloudWatch alarms</text><text x="800" y="988" class="s">reminder failed · API errors · traffic spike</text></g>
+
+  <!-- outside, right -->
+  <g><rect x="1510" y="700" width="250" height="90" rx="12" fill="#f3f3f3" stroke="#b9c0cb" stroke-dasharray="5 4"/>
+    <text x="1530" y="735" class="t">Open-Meteo</text><text x="1530" y="760" class="s">tonight's low; skip the</text><text x="1530" y="778" class="s">reminder above 15 °C</text></g>
+
+  <!-- lane 1 edges -->
+  <path class="e" d="M300,225 L420,225"/><text x="312" y="214" class="lbl">loads page</text>
+  <path class="e" d="M170,180 L170,146 L930,146 L930,180"/><text x="590" y="140" class="lbl">POST room → JSON answer</text>
+  <!-- lane 2 edges -->
+  <path class="e" d="M170,500 L170,620" style="marker-start:url(#a)"/><text x="180" y="566" class="lbl">messages</text>
+  <path class="e" d="M300,655 L740,655 L740,455 L780,455"/><text x="440" y="648" class="lbl">webhook (secret header)</text>
+  <path class="dash" d="M700,485 L780,485"/>
+  <path class="e" d="M930,500 L930,560"/><text x="940" y="535" class="lbl">save room</text>
+  <!-- lane 3 edges -->
+  <path class="e" d="M700,745 L780,745"/>
+  <path class="e" d="M930,700 L930,650"/><text x="940" y="680" class="lbl">read subscribers</text>
+  <path class="e" d="M1080,760 L1150,760"/>
+  <path class="e" d="M820,790 L820,860 L250,860 L250,710"/><text x="440" y="853" class="lbl">sendVoice (voice note)</text>
+  <path class="e" d="M1080,775 L1110,775 L1110,830 L1635,830 L1635,790"/><text x="1300" y="823" class="lbl">weather lookup</text>
+  <path class="dash" d="M700,500 L790,700"/><text x="712" y="560" class="lbl">token</text>
+  <!-- imports -->
+  <path class="dash" d="M1080,225 L1150,225"/>
+  <path class="dash" d="M1080,455 L1150,455"/>
+  <path class="dash" d="M1080,722 L1120,722 L1120,620 L1150,620"/>
+  <!-- monitoring -->
+  <path class="dash" d="M1000,930 L1000,790"/><text x="1010" y="900" class="lbl">metrics (all 3 functions)</text>
+  <path class="e" d="M780,970 L700,970"/>
+  <path class="e" d="M420,980 L300,980"/>
+
+  <!-- legend -->
+  <line x1="1150" y1="1056" x2="1200" y2="1056" stroke="#3b3f47" stroke-width="2"/><text x="1210" y="1061" class="s">request or data</text>
+  <line x1="1340" y1="1056" x2="1390" y2="1056" stroke="#8a8f98" stroke-width="1.8" stroke-dasharray="6 5"/><text x="1400" y="1061" class="s">imports, reads secret, metrics</text>
+</svg>
