@@ -298,7 +298,7 @@ three.js), `template.yaml` and the tests.
 
 The demo video's intro film was rendered from the same 3D room with the
 open-source [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) render
-and mix tools (MIT). Its narration is Amazon Polly (voice Kajal).
+and mix tools (MIT). The narration is my own voice.
 
 What it did **not** do:
 
