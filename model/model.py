@@ -35,6 +35,7 @@ no packaging, no layers, no numpy.
 """
 
 import math
+import random
 from dataclasses import dataclass
 
 # --------------------------------------------------------------------------
@@ -235,6 +236,207 @@ def assess(room: Room, fire: Fire, ach: float) -> dict:
         "peak_ppm": round(peak),
         "worst_level": worst,
         "crossings": crossings,
+    }
+
+
+# --------------------------------------------------------------------------
+# Ventilation design: run the mass balance backwards
+# --------------------------------------------------------------------------
+#
+# The forward model answers "how bad does it get with this window?".
+# The design question runs the other way: "how much ventilation keeps the
+# peak under a target?".
+#
+# Peak (at burn-out, time t_b) is
+#
+#     C_peak = E / (V * ACH) * (1 - exp(-ACH * t_b))
+#
+# and f(x) = (1 - exp(-x t_b)) / x is strictly decreasing for x > 0, so the
+# peak falls monotonically as ACH rises.  That makes bisection on ACH safe:
+# there is exactly one crossing and it always converges.
+
+def required_ach(room: Room, fire: Fire, target_ppm: float,
+                 ach_max: float = 200.0, tol: float = 1e-3):
+    """Smallest ACH that keeps the peak at or below target_ppm, or None."""
+    if peak_ppm(room, fire, ach_max) > target_ppm:
+        return None
+    lo, hi = 0.0, ach_max
+    while hi - lo > tol:
+        mid = 0.5 * (lo + hi)
+        if peak_ppm(room, fire, mid) > target_ppm:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
+# --------------------------------------------------------------------------
+# Turning an air-change rate into a window gap: the stack effect
+# --------------------------------------------------------------------------
+#
+# On a cold night the room is warmer than outside.  Warm air is less dense,
+# so it leaves through the top of an open window while cold air enters at the
+# bottom.  For a single opening this buoyancy-driven flow is (BS 5925:1991,
+# CIBSE AM10 - see SOURCES.md section 7):
+#
+#     Q = (Cd * A / 3) * sqrt( g * h * dT / T_mean )
+#
+#     Q       volumetric flow            [m3/s]
+#     Cd      discharge coefficient      ~0.61 for a sharp-edged opening
+#     A       opening area = w * h       [m2]
+#     h       height of the opening      [m]
+#     dT      T_in - T_out               [K]
+#     T_mean  mean absolute temperature  [K]
+#
+# For a window of fixed height opened by a gap of width w, Q is linear in w,
+# so the inversion is exact.  Colder outside -> larger dT -> more flow per
+# centimetre of gap.  Winter makes ventilation easier, not harder.
+
+G = 9.81            # m/s2
+CD_OPENING = 0.61   # sharp-edged opening
+
+
+def stack_flow_m3s(gap_width_m: float, opening_height_m: float,
+                   t_in_c: float, t_out_c: float, cd: float = CD_OPENING) -> float:
+    """Buoyancy-driven flow through one opening, m3/s.  Zero if no dT."""
+    dt = t_in_c - t_out_c
+    if dt <= 0 or gap_width_m <= 0 or opening_height_m <= 0:
+        return 0.0
+    t_mean = 0.5 * (t_in_c + t_out_c) + 273.15
+    area = gap_width_m * opening_height_m
+    return cd * area / 3.0 * math.sqrt(G * opening_height_m * dt / t_mean)
+
+
+def window_gap_for_ach(room: Room, ach: float, window_height_m: float,
+                       t_in_c: float, t_out_c: float, cd: float = CD_OPENING):
+    """Window gap width (m) whose stack-effect flow alone gives `ach`.
+
+    None if the room is not warmer than outside: no buoyancy, no flow.
+    """
+    dt = t_in_c - t_out_c
+    if dt <= 0:
+        return None
+    q = ach * room.volume_m3 / 3600.0                       # m3/h -> m3/s
+    t_mean = 0.5 * (t_in_c + t_out_c) + 273.15
+    per_metre = cd * window_height_m / 3.0 * math.sqrt(
+        G * window_height_m * dt / t_mean)                  # m3/s per m of gap
+    return q / per_metre
+
+
+def ventilation_design(room: Room, fire: Fire, target_ppm: float = 87,
+                       window_height_m: float = 1.2, window_width_m: float = 1.0,
+                       t_in_c: float = 20.0, t_out_c: float = 8.0,
+                       baseline_ach: float = None) -> dict:
+    """How wide a window gap keeps this room under target_ppm?
+
+    The closed room already leaks some air (baseline_ach, default the
+    'closed' setting).  The window only has to supply the rest.
+
+    t_in_c = 20 C is an ASSUMPTION for a room heated by an angithi;
+    t_out_c should come from the night's forecast minimum when known.
+    """
+    if baseline_ach is None:
+        baseline_ach = VENTILATION["closed"]
+
+    total = required_ach(room, fire, target_ppm)
+    from_window = None if total is None else max(0.0, total - baseline_ach)
+    gap = (None if from_window is None
+           else window_gap_for_ach(room, from_window, window_height_m,
+                                   t_in_c, t_out_c))
+
+    return {
+        "target_ppm": target_ppm,
+        "required_ach": None if total is None else round(total, 1),
+        "window_ach": None if from_window is None else round(from_window, 1),
+        "window_gap_cm": None if gap is None else round(gap * 100),
+        "window_width_cm": round(window_width_m * 100),
+        "window_height_cm": round(window_height_m * 100),
+        "achievable": gap is not None and gap <= window_width_m,
+        "t_in_c": t_in_c,
+        "t_out_c": t_out_c,
+    }
+
+
+# --------------------------------------------------------------------------
+# Uncertainty: Monte Carlo over the inputs we are least sure of
+# --------------------------------------------------------------------------
+#
+# A single number hides how much we do not know.  Each input below is drawn
+# from a triangular distribution (low, most likely, high), the model is run
+# for every draw, and the spread of answers is reported.  Seeded, so the same
+# room always gives the same band.
+
+UNCERTAINTY = {
+    # Back-solved range from the BAM/BfR chamber test (SOURCES.md section 5).
+    "emission_factor_g_kg": (108.0, 130.0, 151.0),
+    # ASSUMPTION - no published angithi burn rate.  The widest band.
+    "burn_rate_kg_h":       (0.25, 0.40, 0.60),
+    # ASSUMPTION - real rooms leak more or less than the nominal setting.
+    "ach_multiplier":       (0.6, 1.0, 1.6),
+}
+
+
+def _percentile(sorted_values, p):
+    """Linear-interpolated percentile of an already sorted list."""
+    if not sorted_values:
+        return None
+    k = (len(sorted_values) - 1) * p
+    lo = math.floor(k)
+    hi = math.ceil(k)
+    if lo == hi:
+        return sorted_values[int(k)]
+    a, b = sorted_values[lo], sorted_values[hi]
+    if math.isinf(a) or math.isinf(b):
+        return math.inf
+    return a + (b - a) * (k - lo)
+
+
+def uncertainty(room: Room, fire: Fire, ach: float, target_ppm: float = 400,
+                hours: float = 8.0, points: int = 200,
+                samples: int = 150, seed: int = 42) -> dict:
+    """P10 / P50 / P90 of time-to-target, and a P10-P90 band for the curve."""
+    rng = random.Random(seed)
+    ef_lo, ef_mode, ef_hi = UNCERTAINTY["emission_factor_g_kg"]
+    br_lo, br_mode, br_hi = UNCERTAINTY["burn_rate_kg_h"]
+    am_lo, am_mode, am_hi = UNCERTAINTY["ach_multiplier"]
+
+    step = hours / (points - 1)
+    times = [i * step for i in range(points)]
+    columns = [[] for _ in times]
+    minutes = []
+
+    for _ in range(samples):
+        # random.triangular takes (low, high, mode) - note the order.
+        f = Fire(fire.fuel_mass_kg,
+                 rng.triangular(br_lo, br_hi, br_mode),
+                 rng.triangular(ef_lo, ef_hi, ef_mode))
+        a = ach * rng.triangular(am_lo, am_hi, am_mode)
+        for i, t in enumerate(times):
+            columns[i].append(concentration_ppm(t, room, f, a))
+        t_hit = time_to_ppm(target_ppm, room, f, a)
+        minutes.append(math.inf if t_hit is None else t_hit * 60)
+
+    minutes.sort()
+    low, high = [], []
+    for col in columns:
+        col.sort()
+        low.append(_percentile(col, 0.10))
+        high.append(_percentile(col, 0.90))
+
+    def _clean(m):
+        return None if m is None or math.isinf(m) else round(m)
+
+    return {
+        "target_ppm": target_ppm,
+        "samples": samples,
+        "minutes_p10": _clean(_percentile(minutes, 0.10)),
+        "minutes_p50": _clean(_percentile(minutes, 0.50)),
+        "minutes_p90": _clean(_percentile(minutes, 0.90)),
+        "share_reaching_target": round(
+            sum(1 for m in minutes if not math.isinf(m)) / samples, 2),
+        "band_hours": times,
+        "band_low_ppm": low,
+        "band_high_ppm": high,
     }
 
 

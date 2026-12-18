@@ -10,6 +10,12 @@ who has subscribed, it:
   3. turns the sentence into Hindi speech with Amazon Polly,
   4. sends it to their phone as a voice note.
 
+If the subscriber shared a location, it first checks the night's forecast
+minimum (Open-Meteo, free, no key) and stays quiet on warm nights - nobody
+lights an angithi at 18 C, and a reminder that comes every night gets
+ignored.  If the weather lookup fails it sends anyway: an outage should err
+towards warning people, never towards silence.
+
 Why a voice note and not a text message:
 the people most at risk from an angithi are not reliably literate in Hindi
 text on a phone screen, and a voice note plays in a room where several
@@ -180,7 +186,7 @@ def minutes_to_danger(item):
     return (crossing or {}).get("minutes"), result
 
 
-def build_message(minutes):
+def _core_message(minutes):
     """The sentence Polly will read, in Devanagari.
 
     Devanagari rather than romanised Hinglish because Polly's hi-IN voices
@@ -200,6 +206,44 @@ def build_message(minutes):
         f"आपके कमरे में अंगीठी जलाने के सिर्फ़ {minutes} मिनट बाद हवा ख़तरनाक हो जाती है। "
         "सोने से पहले अंगीठी बुझा दीजिए और खिड़की थोड़ी खोल दीजिए।"
     )
+
+
+# --------------------------------------------------------------------------
+# Tonight's weather
+# --------------------------------------------------------------------------
+
+# Above this forecast minimum, skip the reminder.  ASSUMPTION: angithi use
+# starts well below this, so 15 C leaves a generous margin.
+COLD_NIGHT_C = 15.0
+
+
+def tonight_min_c(item):
+    """Forecast minimum for tonight in deg C, or None if unknown.
+
+    Tonight's low falls in the early hours of tomorrow, so we read tomorrow's
+    daily minimum.  Any failure returns None, which means "send anyway".
+    """
+    lat, lon = item.get("lat"), item.get("lon")
+    if lat is None or lon is None:
+        return None
+    url = ("https://api.open-meteo.com/v1/forecast"
+           f"?latitude={float(lat)}&longitude={float(lon)}"
+           "&daily=temperature_2m_min&timezone=Asia%2FKolkata&forecast_days=2")
+    try:
+        with urllib.request.urlopen(url, timeout=5) as r:
+            daily = json.loads(r.read().decode("utf-8"))["daily"]
+        return float(daily["temperature_2m_min"][1])
+    except Exception as exc:          # noqa: BLE001
+        log.warning("weather lookup failed, sending anyway: %s", exc)
+        return None
+
+
+def build_message(minutes, t_out=None):
+    """The full voice note: tonight's temperature if known, then the warning."""
+    core = _core_message(minutes)
+    if t_out is None:
+        return core
+    return f"आज रात तापमान {round(t_out)} डिग्री तक गिरेगा। " + core
 
 
 # --------------------------------------------------------------------------
@@ -312,13 +356,21 @@ def lambda_handler(event, context):
         chat_id = item.get("chatId") or user_id
 
         try:
+            t_out = tonight_min_c(item)
+            if t_out is not None and t_out > COLD_NIGHT_C:
+                log.info("warm night (%.1f C) for %s, skipping", t_out, user_id)
+                results.append({"userId": user_id, "tonight_min_c": t_out,
+                                "status": "warm-night"})
+                continue
+
             minutes, detail = minutes_to_danger(item)
-            text = build_message(minutes)
+            text = build_message(minutes, t_out)
             audio = speak(text)
             status = deliver(chat_id, text, audio)
 
             results.append({
                 "userId": user_id,
+                "tonight_min_c": t_out,
                 "minutes_to_400ppm": minutes,
                 "peak_ppm": detail["peak_ppm"],
                 "status": status,

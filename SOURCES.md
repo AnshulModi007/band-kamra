@@ -143,7 +143,70 @@ mg/m³ = ppm × 28.01 / 24.45
 
 ---
 
-## 7. Disclaimer
+## 7. Stack-effect ventilation through a window
+
+Used to turn a required air-change rate into a window gap in centimetres.
+
+For buoyancy-driven, single-sided ventilation through one opening (warm air
+out at the top, cold air in at the bottom):
+
+    Q = (Cd * A / 3) * sqrt( g * h * dT / T_mean )
+
+This is the standard single-opening relation given in **BS 5925:1991**
+*Code of practice for ventilation principles and designing for natural
+ventilation*, and in **CIBSE AM10** *Natural ventilation in non-domestic
+buildings*.
+
+| Symbol | Value used | Note |
+|---|---|---|
+| Cd | 0.61 | Discharge coefficient of a sharp-edged opening, the usual textbook value |
+| h | 1.2 m | Window height. ASSUMPTION for a typical bedroom window |
+| window width | 1.0 m | ASSUMPTION |
+| T_in | 20 °C | ASSUMPTION for a room heated by an angithi |
+| T_out | user input, or the night's forecast minimum | |
+
+What the formula leaves out, stated plainly:
+
+- **Wind.** Wind can add or subtract flow. Ignoring it is conservative on a
+  still winter night, which is when the risk is highest.
+- **One opening only.** Cross-ventilation through a door and a window gives
+  far more flow; this calculation does not take credit for it.
+- **Background leakage** of a closed room is subtracted first (the "closed"
+  ACH of 0.7), so the window only has to supply the remainder.
+
+The required air-change rate itself comes from inverting the mass balance:
+the peak at burn-out, `E/(V*ACH) * (1 - exp(-ACH*t_b))`, falls monotonically
+with ACH, so a bisection finds the unique ACH that meets the target.
+
+The design target is the **WHO 15-minute guideline, 87 ppm** (section 4).
+For the default bedroom this needs about 17 air changes per hour - roughly
+an 80 cm gap at 8 °C outside, and more than a fully open 1 m window on a
+mild 15 °C night. The honest conclusion is that a window cannot make a
+burning angithi safe; putting it out can.
+
+## 8. Uncertainty band (Monte Carlo)
+
+Each run draws 150 samples from triangular (low, most likely, high)
+distributions and reports the 10th, 50th and 90th percentiles:
+
+| Input | Low | Most likely | High | Basis |
+|---|---|---|---|---|
+| Emission factor (g/kg) | 108 | 130 | 151 | Back-solved range from the BAM/BfR chamber test, section 5 |
+| Burn rate (kg/h) | 0.25 | 0.40 | 0.60 | ASSUMPTION, no published value (section 2) |
+| ACH multiplier | 0.6 | 1.0 | 1.6 | ASSUMPTION; real rooms leak more or less than nominal |
+
+The generator is seeded, so the same room always gives the same band.
+Triangular distributions are a deliberate choice for inputs where only a
+plausible range is known - they do not pretend to more knowledge than that.
+
+## 9. Weather
+
+Nightly minimum temperature from **Open-Meteo** (open-meteo.com), a free
+forecast API that needs no key. Used to skip reminders on nights warmer than
+15 °C (ASSUMPTION) and as T_out in section 7. If the lookup fails, the
+reminder is sent anyway.
+
+## 10. Disclaimer
 
 This model estimates risk from published averages. Real emission rates depend on
 the fuel, the stove and how it is burning. **Band Kamra is not a substitute for a

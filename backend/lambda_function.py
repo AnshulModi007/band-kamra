@@ -44,6 +44,8 @@ from model import (
     assess,
     curve,
     peak_ppm,
+    ventilation_design,
+    uncertainty,
 )
 
 DISCLAIMER = (
@@ -59,7 +61,16 @@ LIMITS = {
     "fuel_mass_kg":   (0.05, 20.0),
     "burn_rate_kg_h": (0.05, 5.0),
     "hours":          (1.0, 24.0),
+    "t_out_c":        (-30.0, 35.0),
 }
+
+# The design target: WHO 15-minute guideline.  Deliberately strict - the
+# question is "what would it take to keep this room genuinely within
+# guidelines", and the usual answer is "more than a window can give".
+DESIGN_TARGET_PPM = 87
+
+# ASSUMPTION: a room heated by an angithi sits around 20 C.
+ROOM_TEMP_C = 20.0
 
 CORS = {
     "Access-Control-Allow-Origin": "*",
@@ -201,9 +212,15 @@ def lambda_handler(event, context):
     except ValueError as exc:
         return _reply(400, {"ok": False, "error": str(exc)})
 
+    try:
+        t_out_c = _number(body, "t_out_c", 8.0)
+    except ValueError as exc:
+        return _reply(400, {"ok": False, "error": str(exc)})
+
     ach = VENTILATION[setting]
     result = assess(room, fire, ach)
     times, ppm = curve(room, fire, ach, hours=hours)
+    spread = uncertainty(room, fire, ach, hours=hours)
 
     result.update({
         "ok": True,
@@ -215,6 +232,20 @@ def lambda_handler(event, context):
             "hours": [round(t, 3) for t in times],
             "ppm": [round(p, 1) for p in ppm],
         },
+        # P10-P90 band from the Monte Carlo run, on the same time grid.
+        "uncertainty": {
+            "target_ppm": spread["target_ppm"],
+            "samples": spread["samples"],
+            "minutes_p10": spread["minutes_p10"],
+            "minutes_p50": spread["minutes_p50"],
+            "minutes_p90": spread["minutes_p90"],
+            "share_reaching_target": spread["share_reaching_target"],
+            "band_low_ppm": [round(p, 1) for p in spread["band_low_ppm"]],
+            "band_high_ppm": [round(p, 1) for p in spread["band_high_ppm"]],
+        },
+        # The mass balance run backwards, then the stack effect inverted.
+        "design": ventilation_design(room, fire, target_ppm=DESIGN_TARGET_PPM,
+                                     t_in_c=ROOM_TEMP_C, t_out_c=t_out_c),
         "thresholds": [
             {"ppm": p, "level": lvl, "message": msg} for p, lvl, msg in THRESHOLDS
         ],

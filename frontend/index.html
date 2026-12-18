@@ -158,6 +158,14 @@
     display:block;margin-top:8px;padding:8px 10px;border-radius:7px;
     background:#000;color:var(--ember);font-size:12px;overflow-x:auto;
   }
+  .range{margin:6px 0 0;font-size:12px;color:var(--muted)}
+  .note{margin:10px 0 0;font-size:11.5px;line-height:1.5;color:var(--muted)}
+  .design-say{margin:0;font-size:14px;line-height:1.6}
+  .window-viz{margin:14px 0 4px}
+  .win{display:block;position:relative;height:34px;border:2px solid #5a4a3e;border-radius:4px;background:repeating-linear-gradient(90deg,#1d1814 0 18px,#221c17 18px 20px);overflow:hidden}
+  .gap{position:absolute;left:0;top:0;bottom:0;background:rgba(74,222,128,.35);border-right:2px solid var(--safe);transition:width .3s}
+  .gap.over{background:rgba(255,77,77,.3);border-right-color:var(--danger)}
+  .win-cap{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:4px}
   [hidden]{display:none !important}
 </style>
 </head>
@@ -168,7 +176,7 @@
     <div class="mark"><span class="dot"></span>CO safety check</div>
     <h1 class="hi">बंद कमरा<span class="sub">Band Kamra</span></h1>
     <p class="tagline">
-      Har sardi mein angithi aur gas heater band kamre mein chalte hain.
+      Har sardi mein log angithi jalakar band kamre mein so jaate hain.
       Carbon monoxide ka na rang hota hai, na gandh. Dekhiye aapke kamre mein
       kitni der mein hawa khatarnak ho jaati hai.
     </p>
@@ -192,10 +200,14 @@
       <div class="field"><label>Unchai (m)</label><input id="height_m" type="number" value="3" step="0.1" min="1.5" max="10"></div>
     </div>
 
-    <div class="dims" style="grid-template-columns:1fr">
+    <div class="dims" style="grid-template-columns:1fr 1fr">
       <div class="field">
-        <label>Angithi mein kitna koyla (kg)</label>
+        <label>Angithi mein koyla (kg)</label>
         <input id="fuel_mass_kg" type="number" value="1.2" step="0.1" min="0.05" max="20">
+      </div>
+      <div class="field">
+        <label>Aaj raat bahar (°C)</label>
+        <input id="t_out_c" type="number" value="8" step="1" min="-30" max="35">
       </div>
     </div>
 
@@ -214,6 +226,7 @@
     <div class="big"><span class="n" id="v-number">—</span><span class="unit" id="v-unit">minute</span></div>
     <p class="say-hi hi" id="v-hi">Hisaab lagaya ja raha hai…</p>
     <p class="say-en" id="v-en"></p>
+    <p class="range" id="v-range"></p>
     <div class="peak">
       Sabse zyada <b><span id="v-peak">—</span> ppm</b> tak pahunchta hai.
       WHO ki 15-minute limit <b>87 ppm</b> hai.
@@ -224,12 +237,26 @@
   <section class="card">
     <h2>Carbon monoxide, samay ke saath</h2>
     <div class="chart-box"><canvas id="chart"></canvas></div>
+    <p class="note">Line: sabse sambhav andaaza. Halka hissa: 150 simulations ka
+      10–90% daayra — koyle ki jalne ki raftaar, emission factor aur kamre ki
+      hawa, teeno ki anishchitta ke saath.</p>
   </section>
 
   <!-- ---------------- comparison ---------------- -->
   <section class="card">
     <h2>Ek khidki kitna farak laati hai</h2>
     <div class="bars" id="bars"></div>
+  </section>
+
+  <!-- ---------------- ventilation design ---------------- -->
+  <section class="card">
+    <h2>Kitni hawa chahiye?</h2>
+    <p class="design-say" id="d-say">—</p>
+    <div class="window-viz">
+      <span class="win"><span class="gap" id="d-gap" style="width:0"></span></span>
+      <div class="win-cap"><span>khidki band</span><span id="d-cap">poori khuli</span></div>
+    </div>
+    <p class="note" id="d-note"></p>
   </section>
 
   <footer>
@@ -296,11 +323,13 @@ const thresholdLines = {
   }
 };
 
-function drawChart(hours, ppm) {
+function drawChart(hours, ppm, low, high) {
   const labels = hours.map(h => h.toFixed(1));
   if (chart) {
     chart.data.labels = labels;
-    chart.data.datasets[0].data = ppm;
+    chart.data.datasets[0].data = low;
+    chart.data.datasets[1].data = high;
+    chart.data.datasets[2].data = ppm;
     chart.update("none");
     return;
   }
@@ -313,15 +342,21 @@ function drawChart(hours, ppm) {
     type: "line",
     data: {
       labels,
-      datasets: [{
-        data: ppm,
-        borderColor: "#ff8c42",
-        backgroundColor: grad,
-        borderWidth: 2.5,
-        fill: true,
-        pointRadius: 0,
-        tension: .3
-      }]
+      datasets: [
+        // P10 and P90 of the Monte Carlo run; the second fills down to the first.
+        {data: low,  borderWidth: 0, pointRadius: 0, fill: false, tension: .3},
+        {data: high, borderWidth: 0, pointRadius: 0, fill: "-1", tension: .3,
+         backgroundColor: "rgba(255,140,66,.18)"},
+        {
+          data: ppm,
+          borderColor: "#ff8c42",
+          backgroundColor: grad,
+          borderWidth: 2.5,
+          fill: false,
+          pointRadius: 0,
+          tension: .3
+        }
+      ]
     },
     options: {
       responsive: true,
@@ -335,6 +370,7 @@ function drawChart(hours, ppm) {
           borderWidth: 1,
           padding: 10,
           displayColors: false,
+          filter: i => i.datasetIndex === 2,
           callbacks: {
             title: i => `${i[0].label} ghante baad`,
             label: i => `${Math.round(i.parsed.y)} ppm`
@@ -373,6 +409,33 @@ function drawBars(comparison, active) {
   }).join("");
 }
 
+function drawDesign(d) {
+  const gap = d.window_gap_cm;
+  const pct = gap == null ? 100 : Math.min(gap / d.window_width_cm, 1) * 100;
+  $("d-gap").style.width = pct + "%";
+  $("d-gap").className = "gap" + (d.achievable ? "" : " over");
+  $("d-cap").textContent = `poori khuli · ${d.window_width_cm} cm`;
+
+  if (gap == null) {
+    $("d-say").innerHTML = `Bahar andar jitna hi garam hai, isliye khidki se hawa
+      apne aap nahi chalegi. <b>Angithi bujha dein.</b>`;
+  } else if (d.achievable) {
+    $("d-say").innerHTML = `WHO ki ${d.target_ppm} ppm limit ke andar rehne ke liye
+      is kamre ko <b>${d.required_ach} air changes/ghanta</b> chahiye — yaani
+      ${d.window_width_cm} × ${d.window_height_cm} cm ki khidki kam se kam
+      <b>${gap} cm</b> khuli. Isse kahin aasaan: <b>sone se pehle angithi bujha dein.</b>`;
+  } else {
+    $("d-say").innerHTML = `WHO ki ${d.target_ppm} ppm limit ke liye
+      <b>${d.required_ach} air changes/ghanta</b> chahiye — <b>poori khidki kholne
+      par bhi itni hawa nahi milti</b> (${gap} cm chahiye, khidki ${d.window_width_cm} cm
+      ki hai). <b>Angithi bujha dein.</b>`;
+  }
+  $("d-note").textContent = `Mass balance ulta chalaya, phir stack effect (BS 5925)
+    se khidki ka gap nikala: andar ${d.t_in_c}°C, bahar ${d.t_out_c}°C. Jitni zyada
+    thand, utni tez garam hawa upar se nikalti hai — isliye thandi raat mein
+    chhota gap bhi zyada kaam karta hai.`;
+}
+
 function render(data) {
   const v = $("verdict");
   v.className = data.headline.severity;
@@ -393,8 +456,20 @@ function render(data) {
   $("v-en").textContent = data.headline.en;
   $("v-peak").textContent = data.peak_ppm;
 
-  drawChart(data.curve.hours, data.curve.ppm);
+  const u = data.uncertainty;
+  if (crossing && u.minutes_p10 != null && u.minutes_p90 != null) {
+    $("v-range").textContent =
+      `Andaaza ${u.minutes_p10}–${u.minutes_p90} minute · ${u.samples} simulations`;
+  } else if (u.share_reaching_target > 0) {
+    $("v-range").textContent =
+      `${Math.round(u.share_reaching_target * 100)}% simulations mein 400 ppm paar`;
+  } else {
+    $("v-range").textContent = "";
+  }
+
+  drawChart(data.curve.hours, data.curve.ppm, u.band_low_ppm, u.band_high_ppm);
   drawBars(data.comparison, data.ventilation);
+  drawDesign(data.design);
 }
 
 function showError(message) {
@@ -416,6 +491,7 @@ async function check() {
     height_m:      parseFloat($("height_m").value),
     fuel_mass_kg:  parseFloat($("fuel_mass_kg").value),
     ventilation:   VENT_KEYS[+$("vent").value],
+    t_out_c:       parseFloat($("t_out_c").value),
     hours:         8
   };
 
@@ -444,6 +520,8 @@ $("vent").addEventListener("input", e => {
   $("vent-label").textContent = VENT_LABELS[VENT_KEYS[+e.target.value]];
   checkSoon();
 });
+
+$("t_out_c").addEventListener("input", checkSoon);
 
 for (const id of ["length_m","width_m","height_m","fuel_mass_kg"]) {
   $(id).addEventListener("input", () => {

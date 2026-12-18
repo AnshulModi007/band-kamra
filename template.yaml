@@ -2,8 +2,8 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 
 Description: >
-  Band Kamra - carbon monoxide safety alerts for closed rooms heated by an
-  angithi or a gas heater. Built for WeMakeDevs x AWS Winter Hacks 2026.
+  Band Kamra - carbon monoxide safety alerts for closed rooms heated by a
+  charcoal angithi. Built for WeMakeDevs x AWS Winter Hacks 2026.
 
   Defined with AWS SAM so the whole architecture is one reviewable file.
   Run it locally with:   sam local start-api --port 8787
@@ -83,6 +83,8 @@ Resources:
       Description: Sends the nightly Hindi voice reminder.
       CodeUri: ./
       Handler: backend/reminder.lambda_handler
+      # One weather lookup and one Polly call per subscriber.
+      Timeout: 60
       Environment:
         Variables:
           REMINDERS_TABLE: !Ref RemindersTable
@@ -112,6 +114,44 @@ Resources:
             ScheduleExpression: cron(0 17 * * ? *)
             ScheduleExpressionTimezone: UTC
 
+  # ----------------------------------------------------------------------
+  # Telegram sign-up: anyone can subscribe by messaging the bot.
+  # ----------------------------------------------------------------------
+  WebhookSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: band-kamra/webhook
+      Description: Shared secret Telegram sends with every webhook call.
+      # Generated inside AWS. Nobody ever sees or types this value.
+      GenerateSecretString:
+        PasswordLength: 48
+        ExcludePunctuation: true
+
+  TelegramWebhookFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: band-kamra-telegram
+      Description: Telegram sign-up conversation for the nightly reminder.
+      CodeUri: ./
+      Handler: backend/telegram_webhook.lambda_handler
+      FunctionUrlConfig:
+        AuthType: NONE
+      Environment:
+        Variables:
+          REMINDERS_TABLE: !Ref RemindersTable
+          TELEGRAM_SECRET_ID: band-kamra/telegram
+          WEBHOOK_SECRET_ID: !Ref WebhookSecret
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RemindersTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource:
+                - !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:band-kamra/telegram-*"
+                - !Ref WebhookSecret
+
 Outputs:
   ApiUrl:
     Description: POST a room description here.
@@ -120,6 +160,10 @@ Outputs:
   FunctionUrl:
     Description: Direct Lambda function URL, used by the web page.
     Value: !GetAtt AssessFunctionUrl.FunctionUrl
+
+  TelegramWebhookUrl:
+    Description: Telegram posts updates here. Registered by the function itself.
+    Value: !GetAtt TelegramWebhookFunctionUrl.FunctionUrl
 
   RemindersTableName:
     Description: DynamoDB table holding reminder subscriptions.

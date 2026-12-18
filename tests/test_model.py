@@ -1,0 +1,195 @@
+"""
+Tests for the Band Kamra model.
+
+These check physics, not just that code runs: mass-balance identities,
+that the analytic inversions really are inverses, monotonicity the design
+calculation relies on, and that the calibrated emission factor still sits
+inside the range the chamber experiment implies.
+
+    python -m unittest discover -s tests -v
+"""
+
+import json
+import math
+import os
+import sys
+import unittest
+
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "backend"))
+
+from model import (                                   # noqa: E402
+    Room, Fire, EMISSION_FACTORS, VENTILATION,
+    mgm3_to_ppm, ppm_to_mgm3, steady_state_mgm3, concentration_mgm3,
+    concentration_ppm, time_to_ppm, peak_ppm, required_ach,
+    stack_flow_m3s, window_gap_for_ach, ventilation_design, uncertainty,
+    emission_factor_for_observed_peak,
+)
+
+EF = EMISSION_FACTORS["charcoal_calibrated"]
+BEDROOM = Room(3.5, 3.0, 3.0)                 # 31.5 m3
+ANGITHI = Fire(1.2, 0.4, EF)                  # burns 3 h
+
+
+class UnitConversion(unittest.TestCase):
+
+    def test_round_trip(self):
+        for ppm in (1, 87, 400, 3000):
+            self.assertAlmostEqual(mgm3_to_ppm(ppm_to_mgm3(ppm)), ppm, places=9)
+
+    def test_known_value(self):
+        # WHO quotes 100 mg/m3 as about 87 ppm at 25 C.
+        self.assertAlmostEqual(mgm3_to_ppm(100), 87.3, delta=0.1)
+
+
+class MassBalance(unittest.TestCase):
+
+    def test_steady_state_formula(self):
+        ach = 0.7
+        expected = ANGITHI.emission_mg_h / (ach * BEDROOM.volume_m3)
+        self.assertAlmostEqual(
+            steady_state_mgm3(ANGITHI.emission_mg_h, BEDROOM.volume_m3, ach),
+            expected)
+
+    def test_long_burn_approaches_steady_state(self):
+        # Enough fuel to burn for days: the room must settle at C_ss.
+        big = Fire(100.0, 0.4, EF)
+        ach = 2.0
+        c_ss = steady_state_mgm3(big.emission_mg_h, BEDROOM.volume_m3, ach)
+        self.assertAlmostEqual(concentration_mgm3(20.0, BEDROOM, big, ach),
+                               c_ss, delta=c_ss * 1e-6)
+
+    def test_starts_at_zero(self):
+        self.assertEqual(concentration_mgm3(0.0, BEDROOM, ANGITHI, 0.7), 0.0)
+
+    def test_decays_after_burnout(self):
+        ach = 0.7
+        t_b = ANGITHI.burn_duration_h
+        at_burnout = concentration_ppm(t_b, BEDROOM, ANGITHI, ach)
+        one_tau_later = concentration_ppm(t_b + 1 / ach, BEDROOM, ANGITHI, ach)
+        # One time constant after the fire dies, the room is down to 1/e.
+        self.assertAlmostEqual(one_tau_later / at_burnout, math.exp(-1),
+                               places=6)
+
+
+class AnalyticInversion(unittest.TestCase):
+
+    def test_time_to_ppm_is_exact(self):
+        for ach in VENTILATION.values():
+            for target in (30, 87, 400):
+                t = time_to_ppm(target, BEDROOM, ANGITHI, ach)
+                if t is None:
+                    continue
+                self.assertAlmostEqual(
+                    concentration_ppm(t, BEDROOM, ANGITHI, ach), target,
+                    delta=1e-6 * target)
+
+    def test_unreachable_target_returns_none(self):
+        self.assertIsNone(time_to_ppm(1e6, BEDROOM, ANGITHI, 0.7))
+
+
+class VentilationDesign(unittest.TestCase):
+
+    def test_peak_falls_as_ventilation_rises(self):
+        peaks = [peak_ppm(BEDROOM, ANGITHI, a) for a in (0.1, 0.3, 0.7, 2, 5, 20)]
+        self.assertEqual(peaks, sorted(peaks, reverse=True))
+
+    def test_required_ach_is_the_boundary(self):
+        for target in (87, 400, 800):
+            ach = required_ach(BEDROOM, ANGITHI, target)
+            self.assertLessEqual(peak_ppm(BEDROOM, ANGITHI, ach), target)
+            self.assertGreater(peak_ppm(BEDROOM, ANGITHI, ach - 0.01), target)
+
+    def test_stack_flow_needs_a_temperature_difference(self):
+        self.assertEqual(stack_flow_m3s(0.1, 1.2, 20, 20), 0.0)
+        self.assertEqual(stack_flow_m3s(0.1, 1.2, 15, 20), 0.0)
+
+    def test_stack_flow_grows_with_cold(self):
+        warm = stack_flow_m3s(0.1, 1.2, 20, 15)
+        cold = stack_flow_m3s(0.1, 1.2, 20, 0)
+        self.assertGreater(cold, warm)
+
+    def test_gap_inverts_stack_flow(self):
+        ach = 3.0
+        gap = window_gap_for_ach(BEDROOM, ach, 1.2, 20, 8)
+        flow = stack_flow_m3s(gap, 1.2, 20, 8)
+        self.assertAlmostEqual(flow * 3600 / BEDROOM.volume_m3, ach, places=9)
+
+    def test_colder_night_needs_smaller_gap(self):
+        mild = ventilation_design(BEDROOM, ANGITHI, t_out_c=15)
+        cold = ventilation_design(BEDROOM, ANGITHI, t_out_c=2)
+        self.assertLess(cold["window_gap_cm"], mild["window_gap_cm"])
+
+    def test_no_buoyancy_no_gap(self):
+        d = ventilation_design(BEDROOM, ANGITHI, t_in_c=20, t_out_c=25)
+        self.assertIsNone(d["window_gap_cm"])
+        self.assertFalse(d["achievable"])
+
+
+class Uncertainty(unittest.TestCase):
+
+    def test_percentiles_are_ordered(self):
+        u = uncertainty(BEDROOM, ANGITHI, 0.7)
+        self.assertLessEqual(u["minutes_p10"], u["minutes_p50"])
+        self.assertLessEqual(u["minutes_p50"], u["minutes_p90"])
+
+    def test_band_low_never_above_high(self):
+        u = uncertainty(BEDROOM, ANGITHI, 0.7)
+        for lo, hi in zip(u["band_low_ppm"], u["band_high_ppm"]):
+            self.assertLessEqual(lo, hi)
+
+    def test_seeded_and_repeatable(self):
+        a = uncertainty(BEDROOM, ANGITHI, 0.7)
+        b = uncertainty(BEDROOM, ANGITHI, 0.7)
+        self.assertEqual(a["minutes_p50"], b["minutes_p50"])
+
+    def test_central_estimate_brackets_point_estimate(self):
+        u = uncertainty(BEDROOM, ANGITHI, 0.7)
+        point = time_to_ppm(400, BEDROOM, ANGITHI, 0.7) * 60
+        self.assertLessEqual(u["minutes_p10"], point)
+        self.assertGreaterEqual(u["minutes_p90"], point)
+
+
+class Calibration(unittest.TestCase):
+
+    def test_calibrated_ef_inside_backsolved_range(self):
+        # BAM/BfR: 800 g charcoal, 19 m3 chamber, >3000 ppm after ~2 h.
+        chamber = Room(3.0, 2.5, 2.53)
+        implied = [emission_factor_for_observed_peak(3000, chamber, 0.8, 0.4, a)
+                   for a in (0.3, 0.7)]
+        self.assertLessEqual(min(implied), EF)
+        self.assertGreaterEqual(max(implied), EF)
+
+
+class Handler(unittest.TestCase):
+
+    def call(self, body):
+        from lambda_function import lambda_handler
+        r = lambda_handler({"body": json.dumps(body)}, None)
+        return r["statusCode"], json.loads(r["body"])
+
+    def test_happy_path_has_new_sections(self):
+        status, data = self.call({"length_m": 3.5, "width_m": 3, "height_m": 3,
+                                  "ventilation": "closed", "t_out_c": 8})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["peak_ppm"], 1806)
+        self.assertIn("uncertainty", data)
+        self.assertIn("design", data)
+        self.assertEqual(len(data["uncertainty"]["band_low_ppm"]),
+                         len(data["curve"]["ppm"]))
+
+    def test_bad_input_is_rejected(self):
+        status, data = self.call({"length_m": 500, "width_m": 3, "height_m": 3})
+        self.assertEqual(status, 400)
+        self.assertFalse(data["ok"])
+
+    def test_preflight(self):
+        from lambda_function import lambda_handler
+        r = lambda_handler({"requestContext": {"http": {"method": "OPTIONS"}}}, None)
+        self.assertEqual(r["statusCode"], 200)
+        self.assertEqual(r["headers"]["Access-Control-Allow-Origin"], "*")
+
+
+if __name__ == "__main__":
+    unittest.main()

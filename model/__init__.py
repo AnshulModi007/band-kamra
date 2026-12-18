@@ -27,4 +27,10 @@ from .model import (
     emission_factor_for_observed_peak,
     validate,
     demo,
+    required_ach,
+    stack_flow_m3s,
+    window_gap_for_ach,
+    ventilation_design,
+    uncertainty,
+    UNCERTAINTY,
 )
