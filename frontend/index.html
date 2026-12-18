@@ -114,6 +114,9 @@
   #verdict.warning {background:rgba(251,191,36,.07);border-color:rgba(251,191,36,.35)}
   #verdict.ok      {background:rgba(74,222,128,.06);border-color:rgba(74,222,128,.3)}
   #verdict.loading {opacity:.45}
+  #verdict .for{font-size:13px;color:var(--muted,#9a948c);margin:0 0 10px;letter-spacing:.01em}
+  #verdict.flash{animation:vflash .5s ease-out}
+  @keyframes vflash{from{box-shadow:0 0 0 2px rgba(255,140,60,.55)}to{box-shadow:0 0 0 2px rgba(255,140,60,0)}}
 
   .big{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
   .big .n{font-size:clamp(46px,14vw,68px);font-weight:700;letter-spacing:-.03em;line-height:1}
@@ -244,6 +247,7 @@
 
   <!-- ---------------- verdict ---------------- -->
   <section id="verdict" class="loading">
+    <p class="for" id="v-for"></p>
     <div class="big"><span class="n" id="v-number">—</span><span class="unit" id="v-unit">minute</span></div>
     <p class="say-hi hi" id="v-hi">Hisaab lagaya ja raha hai…</p>
     <p class="say-en" id="v-en"></p>
@@ -710,6 +714,11 @@ requestAnimationFrame(animLoop);
 function render(data) {
   const v = $("verdict");
   v.className = data.headline.severity;
+  // say which room this answer is for, and flash when it changes, so a similar-looking answer is never mistaken for a stale one
+  const L = +$("length_m").value, Wd = +$("width_m").value, Ht = +$("height_m").value;
+  const forText = `Is kamre ke liye: ${L} × ${Wd} × ${Ht} m (${+(L * Wd * Ht).toFixed(1)} m³) · ${+$("fuel_mass_kg").value} kg koyla · ${VENT_LABELS[VENT_KEYS[+$("vent").value]]} · bahar ${+$("t_out_c").value}°C`;
+  if ($("v-for").textContent && $("v-for").textContent !== forText) { void v.offsetWidth; v.classList.add("flash"); }
+  $("v-for").textContent = forText;
 
   const crossing = data.crossings["400"] || data.crossings["800"];
   if (crossing) {
