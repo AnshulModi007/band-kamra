@@ -206,7 +206,21 @@ forecast API that needs no key. Used to skip reminders on nights warmer than
 15 °C (ASSUMPTION) and as T_out in section 7. If the lookup fails, the
 reminder is sent anyway.
 
-## 10. Disclaimer
+## 10. Smouldering phase (scenario, not measured)
+
+| Parameter | Value | Status |
+|---|---|---|
+| Fraction of fuel that smoulders | 0.3 | ASSUMPTION |
+| Smouldering burn rate / flaming burn rate | 0.5 | ASSUMPTION |
+| Smouldering EF / flaming EF | 3.0 | ASSUMPTION |
+
+The mean emission factor is held at the calibrated 130 g/kg, so the total CO
+released is unchanged. The implied phase factors, 81 g/kg flaming and
+244 g/kg smouldering, fall inside the published ranges in section 1 (35-198
+for charcoal stoves, 98-495 for smouldering char). This is a sanity check,
+not a validation.
+
+## 11. Disclaimer
 
 This model estimates risk from published averages. Real emission rates depend on
 the fuel, the stove and how it is burning. **Band Kamra is not a substitute for a

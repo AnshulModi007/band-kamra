@@ -21,10 +21,17 @@ Globals:
         LOG_LEVEL: INFO
 
 Parameters:
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Email for alarm notifications. Leave empty for no subscription.
   ReminderTimezone:
     Type: String
     Default: Asia/Kolkata
     Description: Timezone the nightly reminders are scheduled in.
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
 
 Resources:
 
@@ -151,6 +158,79 @@ Resources:
               Resource:
                 - !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:band-kamra/telegram-*"
                 - !Ref WebhookSecret
+
+  # ----------------------------------------------------------------------
+  # Operations: tell a human when something goes wrong.
+  # Reserved concurrency is not used: this account's Lambda limit is 10,
+  # and AWS always keeps 10 unreserved, so nothing can be reserved. The
+  # account limit itself caps how hard the public URL can be hammered.
+  # ----------------------------------------------------------------------
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: band-kamra-alerts
+
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  ReminderFailedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: band-kamra-reminder-failed
+      AlarmDescription: The nightly voice reminder raised an error.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ReminderFunction
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  ApiErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: band-kamra-api-errors
+      AlarmDescription: The public model API is failing.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref AssessFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  ApiTrafficAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: band-kamra-api-traffic-spike
+      AlarmDescription: Far more requests than a demo gets - possible abuse of the public URL.
+      Namespace: AWS/Lambda
+      MetricName: Invocations
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref AssessFunction
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 5000
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
 
 Outputs:
   ApiUrl:

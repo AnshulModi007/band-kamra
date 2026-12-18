@@ -441,6 +441,150 @@ def uncertainty(room: Room, fire: Fire, ach: float, target_ppm: float = 400,
 
 
 # --------------------------------------------------------------------------
+# Time-varying emission: a fire that changes character as it dies
+# --------------------------------------------------------------------------
+#
+# The core model holds E constant until the fuel is gone.  A real angithi
+# does not burn like that: late in the burn the glowing bed is starved of
+# air and smoulders, burning more slowly but turning a larger share of its
+# carbon into CO instead of CO2.
+#
+# For any emission profile made of constant-E segments the CSTR solution is
+# still exact.  Each segment simply starts from where the last one ended:
+#
+#     C(t) = C_ss,i + (C_start,i - C_ss,i) * exp(-ACH * (t - t_i))
+#
+# so no numerical integration (and no step-size error) is needed.
+
+def _cstr_step(c0, emission_mg_h, volume_m3, ach, dt_h):
+    """Advance the well-mixed room by dt_h at constant emission."""
+    if ach <= 0:
+        return c0 + emission_mg_h / volume_m3 * dt_h
+    c_ss = emission_mg_h / (ach * volume_m3)
+    return c_ss + (c0 - c_ss) * math.exp(-ach * dt_h)
+
+
+def concentration_segments_ppm(t_h, room, segments, ach):
+    """CO at time t_h for an emission profile [(duration_h, E_mg_h), ...]."""
+    c, t0 = 0.0, 0.0
+    for duration, emission in segments:
+        if t_h <= t0:
+            break
+        c = _cstr_step(c, emission, room.volume_m3, ach,
+                       min(t_h - t0, duration))
+        t0 += duration
+    if t_h > t0:
+        c = _cstr_step(c, 0.0, room.volume_m3, ach, t_h - t0)
+    return mgm3_to_ppm(c)
+
+
+def peak_segments(room, segments, ach):
+    """(peak ppm, hour of peak).
+
+    Within a segment C moves monotonically towards that segment's steady
+    state, so the maximum can only sit at a segment boundary.
+    """
+    best, best_t, t = 0.0, 0.0, 0.0
+    for duration, _ in segments:
+        t += duration
+        c = concentration_segments_ppm(t, room, segments, ach)
+        if c > best:
+            best, best_t = c, t
+    return best, best_t
+
+
+def time_to_ppm_segments(target_ppm, room, segments, ach):
+    """First time the room reaches target_ppm, solved exactly per segment."""
+    target = ppm_to_mgm3(target_ppm)
+    c, t0 = 0.0, 0.0
+    for duration, emission in segments:
+        c_end = _cstr_step(c, emission, room.volume_m3, ach, duration)
+        if c < target <= c_end:
+            if ach <= 0:
+                return t0 + (target - c) * room.volume_m3 / emission
+            c_ss = emission / (ach * room.volume_m3)
+            return t0 - math.log((c_ss - target) / (c_ss - c)) / ach
+        c, t0 = c_end, t0 + duration
+    return None
+
+
+# ASSUMPTIONS for the smouldering scenario - see SOURCES.md section 10.
+# With these values the two phases' emission factors come out at about
+# 81 g/kg (flaming) and 244 g/kg (smouldering): the first inside the
+# published range for Asian charcoal stoves (35-198), the second inside the
+# published range for smouldering char (98-495).
+SMOULDER = {
+    "mass_fraction": 0.3,   # the last 30% of the charcoal smoulders
+    "rate_ratio": 0.5,      # at half the flaming burn rate
+    "ef_ratio": 3.0,        # making three times the CO per kg
+}
+
+
+def smouldering_segments(fire: Fire, mass_fraction: float = None,
+                         rate_ratio: float = None, ef_ratio: float = None):
+    """Two-phase emission profile that conserves the total CO released.
+
+    The mass-weighted mean emission factor is held at the calibrated value,
+    so exactly as much CO comes off as in the constant model and the chamber
+    calibration still holds.  Only *when* the CO is released changes.
+
+        (1 - phi) * EF_f + phi * EF_s = EF,   EF_s = k * EF_f
+        =>  EF_f = EF / ((1 - phi) + phi * k)
+    """
+    phi = SMOULDER["mass_fraction"] if mass_fraction is None else mass_fraction
+    rho = SMOULDER["rate_ratio"] if rate_ratio is None else rate_ratio
+    k = SMOULDER["ef_ratio"] if ef_ratio is None else ef_ratio
+
+    ef_flaming = fire.emission_factor_g_kg / ((1 - phi) + phi * k)
+    ef_smoulder = ef_flaming * k
+    rate_flaming = fire.burn_rate_kg_h
+    rate_smoulder = rate_flaming * rho
+
+    return [
+        (fire.fuel_mass_kg * (1 - phi) / rate_flaming,
+         ef_flaming * rate_flaming * 1000.0),
+        (fire.fuel_mass_kg * phi / rate_smoulder,
+         ef_smoulder * rate_smoulder * 1000.0),
+    ]
+
+
+# --------------------------------------------------------------------------
+# Sensitivity: which assumption moves the answer most?
+# --------------------------------------------------------------------------
+#
+# One-at-a-time: swing each uncertain input to its low and high value while
+# holding the others at their most likely value, and record the peak.  The
+# input with the widest swing is the one most worth measuring - which is how
+# this analysis decides where effort should go next.
+
+def sensitivity(room: Room, fire: Fire, ach: float) -> dict:
+    """Peak-ppm swing for each uncertain input, widest first (tornado data)."""
+    ef_lo, _, ef_hi = UNCERTAINTY["emission_factor_g_kg"]
+    br_lo, _, br_hi = UNCERTAINTY["burn_rate_kg_h"]
+    am_lo, _, am_hi = UNCERTAINTY["ach_multiplier"]
+
+    def peak(ef=None, br=None, mult=1.0):
+        f = Fire(fire.fuel_mass_kg,
+                 br if br is not None else fire.burn_rate_kg_h,
+                 ef if ef is not None else fire.emission_factor_g_kg)
+        return round(peak_ppm(room, f, ach * mult))
+
+    rows = [
+        {"input": "emission_factor_g_kg", "low": ef_lo, "high": ef_hi,
+         "peak_at_low": peak(ef=ef_lo), "peak_at_high": peak(ef=ef_hi)},
+        {"input": "burn_rate_kg_h", "low": br_lo, "high": br_hi,
+         "peak_at_low": peak(br=br_lo), "peak_at_high": peak(br=br_hi)},
+        {"input": "ach_multiplier", "low": am_lo, "high": am_hi,
+         "peak_at_low": peak(mult=am_lo), "peak_at_high": peak(mult=am_hi)},
+    ]
+    for r in rows:
+        r["swing_ppm"] = abs(r["peak_at_high"] - r["peak_at_low"])
+    rows.sort(key=lambda r: r["swing_ppm"], reverse=True)
+
+    return {"baseline_peak_ppm": round(peak_ppm(room, fire, ach)), "rows": rows}
+
+
+# --------------------------------------------------------------------------
 # Calibration and validation against the published chamber experiment
 # --------------------------------------------------------------------------
 

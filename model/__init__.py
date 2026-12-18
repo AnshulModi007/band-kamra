@@ -33,4 +33,10 @@ from .model import (
     ventilation_design,
     uncertainty,
     UNCERTAINTY,
+    concentration_segments_ppm,
+    peak_segments,
+    time_to_ppm_segments,
+    smouldering_segments,
+    SMOULDER,
+    sensitivity,
 )

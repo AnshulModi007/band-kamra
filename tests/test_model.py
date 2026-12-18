@@ -19,6 +19,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "backend"))
 
+import model.model as m                              # noqa: E402
 from model import (                                   # noqa: E402
     Room, Fire, EMISSION_FACTORS, VENTILATION,
     mgm3_to_ppm, ppm_to_mgm3, steady_state_mgm3, concentration_mgm3,
@@ -189,6 +190,55 @@ class Handler(unittest.TestCase):
         r = lambda_handler({"requestContext": {"http": {"method": "OPTIONS"}}}, None)
         self.assertEqual(r["statusCode"], 200)
         self.assertEqual(r["headers"]["Access-Control-Allow-Origin"], "*")
+
+
+class Smouldering(unittest.TestCase):
+    """Piecewise emission: still exact, and conserves the total CO."""
+
+    def setUp(self):
+        self.room = m.Room(3.5, 3.0, 3.0)
+        self.fire = m.Fire(1.2, 0.4, 130.0)
+
+    def test_one_segment_equals_constant_model(self):
+        burn = self.fire.fuel_mass_kg / self.fire.burn_rate_kg_h
+        segs = [(burn, self.fire.emission_factor_g_kg * self.fire.burn_rate_kg_h * 1000)]
+        for t in (0.5, 2.0, 3.0, 5.0):
+            self.assertAlmostEqual(m.concentration_segments_ppm(t, self.room, segs, 0.7),
+                                   m.concentration_ppm(t, self.room, self.fire, 0.7), places=6)
+
+    def test_total_co_is_conserved(self):
+        total = sum(d * e for d, e in m.smouldering_segments(self.fire))
+        expected = self.fire.fuel_mass_kg * self.fire.emission_factor_g_kg * 1000
+        self.assertAlmostEqual(total, expected, places=3)
+
+    def test_phase_factors_inside_published_ranges(self):
+        (d1, e1), (d2, e2) = m.smouldering_segments(self.fire)
+        ef_flaming = e1 / (self.fire.burn_rate_kg_h * 1000)
+        ef_smoulder = e2 / (self.fire.burn_rate_kg_h * m.SMOULDER["rate_ratio"] * 1000)
+        self.assertTrue(35 <= ef_flaming <= 198)
+        self.assertTrue(98 <= ef_smoulder <= 495)
+
+    def test_threshold_time_lands_on_target(self):
+        segs = m.smouldering_segments(self.fire)
+        t = m.time_to_ppm_segments(400, self.room, segs, 0.7)
+        self.assertAlmostEqual(m.concentration_segments_ppm(t, self.room, segs, 0.7), 400, places=6)
+
+    def test_peak_is_the_maximum(self):
+        segs = m.smouldering_segments(self.fire)
+        peak, _ = m.peak_segments(self.room, segs, 0.7)
+        grid = max(m.concentration_segments_ppm(i / 100, self.room, segs, 0.7) for i in range(800))
+        self.assertGreaterEqual(peak + 1e-6, grid)
+
+
+class Sensitivity(unittest.TestCase):
+
+    def test_rows_sorted_and_bracket_baseline(self):
+        out = m.sensitivity(m.Room(3.5, 3.0, 3.0), m.Fire(1.2, 0.4, 130.0), 0.7)
+        swings = [r["swing_ppm"] for r in out["rows"]]
+        self.assertEqual(swings, sorted(swings, reverse=True))
+        for r in out["rows"]:
+            lo, hi = sorted((r["peak_at_low"], r["peak_at_high"]))
+            self.assertTrue(lo <= out["baseline_peak_ppm"] <= hi)
 
 
 if __name__ == "__main__":

@@ -46,7 +46,18 @@ from model import (
     peak_ppm,
     ventilation_design,
     uncertainty,
+    concentration_segments_ppm,
+    peak_segments,
+    time_to_ppm_segments,
+    smouldering_segments,
+    sensitivity,
 )
+
+
+def _hours_above(times, ppm, level):
+    """Time spent above a level, from the curve grid (trapezoid-free count)."""
+    step = times[1] - times[0] if len(times) > 1 else 0.0
+    return round(sum(step for p in ppm if p >= level), 2)
 
 DISCLAIMER = (
     "Band Kamra estimates risk from published averages. "
@@ -222,6 +233,12 @@ def lambda_handler(event, context):
     times, ppm = curve(room, fire, ach, hours=hours)
     spread = uncertainty(room, fire, ach, hours=hours)
 
+    # Same total CO, released as flaming then smouldering (model.SMOULDER).
+    segs = smouldering_segments(fire)
+    s_ppm = [concentration_segments_ppm(t, room, segs, ach) for t in times]
+    s_peak, s_peak_h = peak_segments(room, segs, ach)
+    s_t400 = time_to_ppm_segments(400, room, segs, ach)
+
     result.update({
         "ok": True,
         "ventilation": setting,
@@ -243,6 +260,15 @@ def lambda_handler(event, context):
             "band_low_ppm": [round(p, 1) for p in spread["band_low_ppm"]],
             "band_high_ppm": [round(p, 1) for p in spread["band_high_ppm"]],
         },
+        "smouldering": {
+            "ppm": [round(p, 1) for p in s_ppm],
+            "peak_ppm": round(s_peak),
+            "peak_hour": round(s_peak_h, 2),
+            "minutes_to_400": None if s_t400 is None else round(s_t400 * 60),
+            "hours_above_400": _hours_above(times, s_ppm, 400),
+            "constant_hours_above_400": _hours_above(times, ppm, 400),
+        },
+        "sensitivity": sensitivity(room, fire, ach),
         # The mass balance run backwards, then the stack effect inverted.
         "design": ventilation_design(room, fire, target_ppm=DESIGN_TARGET_PPM,
                                      t_in_c=ROOM_TEMP_C, t_out_c=t_out_c),

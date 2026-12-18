@@ -166,6 +166,10 @@
   .gap{position:absolute;left:0;top:0;bottom:0;background:rgba(74,222,128,.35);border-right:2px solid var(--safe);transition:width .3s}
   .gap.over{background:rgba(255,77,77,.3);border-right-color:var(--danger)}
   .win-cap{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:4px}
+  .tor{display:grid;grid-template-columns:120px 1fr;gap:6px 10px;align-items:center;font-size:12px;margin-top:12px}
+  .tor-track{position:relative;height:16px;background:#1d1814;border-radius:3px}
+  .tor-bar{position:absolute;top:0;bottom:0;background:var(--warn);opacity:.75;border-radius:3px}
+  .tor-mid{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text,#eee)}
   [hidden]{display:none !important}
 </style>
 </head>
@@ -239,7 +243,17 @@
     <div class="chart-box"><canvas id="chart"></canvas></div>
     <p class="note">Line: sabse sambhav andaaza. Halka hissa: 150 simulations ka
       10–90% daayra — koyle ki jalne ki raftaar, emission factor aur kamre ki
-      hawa, teeno ki anishchitta ke saath.</p>
+      hawa, teeno ki anishchitta ke saath. Dotted line: aakhri 30% koyla dheere
+      sulagta hai aur zyada CO banata hai — kul CO utni hi, par der tak.</p>
+    <p class="note" id="s-note"></p>
+  </section>
+
+  <!-- ---------------- sensitivity ---------------- -->
+  <section class="card">
+    <h2>Kaunsa andaaza sabse zyada farak daalta hai?</h2>
+    <p class="note" style="margin-top:0">Har input ko uske kam aur zyada mulya par le
+      jaakar sabse ooncha CO (ppm). Jo patti sabse lambi, usi ko naapna sabse zaroori.</p>
+    <div class="tor" id="tor"></div>
   </section>
 
   <!-- ---------------- comparison ---------------- -->
@@ -323,13 +337,14 @@ const thresholdLines = {
   }
 };
 
-function drawChart(hours, ppm, low, high) {
+function drawChart(hours, ppm, low, high, smoulder) {
   const labels = hours.map(h => h.toFixed(1));
   if (chart) {
     chart.data.labels = labels;
     chart.data.datasets[0].data = low;
     chart.data.datasets[1].data = high;
     chart.data.datasets[2].data = ppm;
+    chart.data.datasets[3].data = smoulder;
     chart.update("none");
     return;
   }
@@ -355,7 +370,9 @@ function drawChart(hours, ppm, low, high) {
           fill: false,
           pointRadius: 0,
           tension: .3
-        }
+        },
+        {data: smoulder, borderColor: "#c9a27e", borderDash: [5, 4],
+         borderWidth: 1.6, pointRadius: 0, fill: false, tension: .3}
       ]
     },
     options: {
@@ -436,6 +453,27 @@ function drawDesign(d) {
     chhota gap bhi zyada kaam karta hai.`;
 }
 
+const INPUT_NAMES = {
+  ach_multiplier: "Kamre ki hawa",
+  burn_rate_kg_h: "Jalne ki raftaar",
+  emission_factor_g_kg: "Emission factor"
+};
+
+function drawTornado(sens) {
+  const rows = sens.rows;
+  const max = Math.max(...rows.map(r => Math.max(r.peak_at_low, r.peak_at_high)));
+  const x = v => (v / max * 100) + "%";
+  $("tor").innerHTML = rows.map(r => {
+    const lo = Math.min(r.peak_at_low, r.peak_at_high);
+    const hi = Math.max(r.peak_at_low, r.peak_at_high);
+    return `<span>${INPUT_NAMES[r.input]}</span>
+      <span class="tor-track" title="${lo}–${hi} ppm">
+        <span class="tor-bar" style="left:${x(lo)};width:calc(${x(hi)} - ${x(lo)})"></span>
+        <span class="tor-mid" style="left:${x(sens.baseline_peak_ppm)}"></span>
+      </span>`;
+  }).join("");
+}
+
 function render(data) {
   const v = $("verdict");
   v.className = data.headline.severity;
@@ -467,7 +505,14 @@ function render(data) {
     $("v-range").textContent = "";
   }
 
-  drawChart(data.curve.hours, data.curve.ppm, u.band_low_ppm, u.band_high_ppm);
+  const sm = data.smouldering;
+  drawChart(data.curve.hours, data.curve.ppm, u.band_low_ppm, u.band_high_ppm, sm.ppm);
+  $("s-note").textContent = sm.hours_above_400 > 0
+    ? `Sulagne wale case mein hawa ${sm.hours_above_400} ghante 400 ppm se upar rehti hai
+       (seedhe jalne mein ${sm.constant_hours_above_400}), aur sabse zyada CO
+       ${sm.peak_hour} ghante baad — gehri neend ke samay.`
+    : "";
+  drawTornado(data.sensitivity);
   drawBars(data.comparison, data.ventilation);
   drawDesign(data.design);
 }
