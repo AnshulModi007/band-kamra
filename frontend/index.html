@@ -170,8 +170,13 @@
   .tor-track{position:relative;height:16px;background:#1d1814;border-radius:3px}
   .tor-bar{position:absolute;top:0;bottom:0;background:var(--warn);opacity:.75;border-radius:3px}
   .tor-mid{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text,#eee)}
-  .room-box{position:relative;width:100%;height:270px;margin-top:10px}
-  .room-box canvas{width:100%;height:100%;display:block;border-radius:10px}
+  .room-box{position:relative;width:100%;height:400px;margin-top:10px;border-radius:10px;overflow:hidden;background:#0b0d16}
+  .room-box canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #room3d{opacity:0;transition:opacity .6s;cursor:grab}
+  .room-box.is3d #room3d{opacity:1}
+  .room-box.is3d #room{visibility:hidden}
+  .room-tip{position:absolute;right:10px;bottom:8px;font-size:11px;color:rgba(255,255,255,.55);pointer-events:none}
+  @media (max-width:560px){.room-box{height:300px}}
   .anim-bar{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
   .anim-bar button{background:var(--ember);color:#1a120c;border:0;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer;font:inherit;font-weight:700}
   .anim-bar button.ghost{background:var(--surface-2);color:var(--text);border:1px solid var(--line)}
@@ -250,7 +255,7 @@
   <!-- ---------------- the night, animated ---------------- -->
   <section class="card">
     <h2>Raat bhar kamre mein kya hota hai</h2>
-    <div class="room-box"><canvas id="room"></canvas></div>
+    <div class="room-box"><canvas id="room"></canvas><canvas id="room3d"></canvas><span class="room-tip">ghumane ke liye drag karein</span></div>
     <div class="anim-bar">
       <button id="a-play">▶ Play</button>
       <button id="a-reset" class="ghost">↺</button>
@@ -263,7 +268,8 @@
       <span id="a-level" class="chip">—</span>
     </div>
     <p class="note">Har bindu aur dhundh ki gehrai model ke asli CO hisaab se hai
-      (kamre mein hawa poori tarah mili hui maani gayi hai). Khidki par teer stack
+      (kamre mein hawa poori tarah mili hui maani gayi hai). Asli CO na dikhti hai, na
+      sungh mein aati hai — yeh dhundh sirf samjhane ke liye hai. Khidki par teer stack
       effect dikhate hain: thandi hawa neeche se andar, garam hawa upar se bahar —
       bahar jitni thand, teer utne tez. 8 ghante, 12 second mein.</p>
   </section>
@@ -545,6 +551,12 @@ function sample(arr, pos) {
 }
 
 function drawRoom(dt) {
+  if (window.Room3D && window.Room3D.ready) {
+    const d = anim.d, t = sample(d.hours, anim.pos), ppm = sample(d.ppm, anim.pos);
+    window.Room3D.draw({ t, ppm, fire: fireState(t, d), open: d.open, tIn: d.tIn, tOut: d.tOut });
+    readouts(t, ppm);
+    return;
+  }
   const cv = $("room"), dpr = window.devicePixelRatio || 1;
   const W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
@@ -655,7 +667,10 @@ function drawRoom(dt) {
   g.fillStyle = "#c9bcae"; g.font = "600 12px Inter, system-ui";
   g.fillText(`Andar ${d.tIn}°C`, x0 + 8, y0 + 18);
 
-  // Readouts.
+  readouts(t, ppm);
+}
+
+function readouts(t, ppm) {
   const mins = Math.round(t * 60) + 22 * 60;
   $("a-clock").textContent = `${String(Math.floor(mins / 60) % 24).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
   $("a-ppm").textContent = Math.round(ppm);
@@ -805,5 +820,43 @@ $("presets").addEventListener("click", e => {
 
 check();
 </script>
+<!-- ================= 3D room: the same night, in three.js (scene in room3d.js) ================= -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { createRoom } from "./room3d.js";
+
+const box = document.querySelector(".room-box");
+const cv = document.getElementById("room3d");
+const R = createRoom(THREE, cv), camera = R.camera;
+const controls = new OrbitControls(camera, cv);
+controls.target.set(-0.15, 0.95, -0.45);
+Object.assign(controls, { enableDamping: true, enablePan: false, enableZoom: false,
+  minPolarAngle: 0.75, maxPolarAngle: 1.42, minAzimuthAngle: -0.85, maxAzimuthAngle: 0.85 });
+let userMoved = false;
+controls.addEventListener("start", () => { userMoved = true; cv.style.cursor = "grabbing"; });
+controls.addEventListener("end", () => { cv.style.cursor = "grab"; });
+function resize() { camera.fov = box.clientWidth < 560 ? 46 : 36; R.resize(box.clientWidth, box.clientHeight); }
+new ResizeObserver(resize).observe(box); resize();
+let onScreen = true;
+new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; }).observe(box);
+let clock = 0, last = performance.now(), fireS = 1, openS = 0;
+function draw(st) {
+  if (!onScreen) return;
+  const now = performance.now(), dt = Math.min((now - last) / 1000, .1); last = now; clock += dt;
+  fireS += (st.fire - fireS) * Math.min(1, dt * 3); openS += (st.open - openS) * Math.min(1, dt * 4);
+  R.update({ ...st, fire: fireS, open: openS }, clock);
+  if (!userMoved) {
+    const az = .38 * Math.sin(clock * .07) + .12, pol = 1.16, r = 5.0, c = controls.target;
+    camera.position.set(c.x + r * Math.sin(pol) * Math.sin(az), c.y + r * Math.cos(pol), c.z + r * Math.sin(pol) * Math.cos(az));
+  }
+  controls.update(); R.render();
+}
+camera.position.set(1.0, 2.4, 4.3);
+window.Room3D = { ready: true, draw };
+box.classList.add("is3d");
+</script>
+
 </body>
 </html>

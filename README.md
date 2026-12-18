@@ -293,8 +293,12 @@ Required disclosure, stated accurately.
 **Claude (Claude Code)** was used throughout, and wrote most of the code in
 this repository: `model/model.py`, `backend/lambda_function.py`,
 `backend/reminder.py`, `backend/telegram_webhook.py`,
-`backend/local_server.py`, `frontend/index.html`, `template.yaml` and the
-tests.
+`backend/local_server.py`, `frontend/index.html`, `frontend/room3d.js` (the
+3D room, three.js), `template.yaml` and the tests.
+
+The demo video's intro film was rendered from the same 3D room with the
+open-source [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) render
+and mix tools (MIT). Its narration is Amazon Polly (voice Kajal).
 
 What it did **not** do:
 
@@ -316,7 +320,8 @@ backend/reminder.py         nightly Hindi voice reminder, skips warm nights
 backend/telegram_webhook.py Telegram sign-up conversation
 backend/local_server.py     local dev server wrapping the real handler
 backend/build.py            builds the deployment zip
-frontend/index.html         the web page, self-contained
+frontend/index.html         the web page
+frontend/room3d.js          the 3D room (three.js), used by the page and the intro film
 template.yaml               full architecture as AWS SAM
 tests/                      36 tests: physics, inversions, Monte Carlo, bot
 SOURCES.md                  every number, with citation
