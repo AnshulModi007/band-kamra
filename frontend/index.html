@@ -170,6 +170,16 @@
   .tor-track{position:relative;height:16px;background:#1d1814;border-radius:3px}
   .tor-bar{position:absolute;top:0;bottom:0;background:var(--warn);opacity:.75;border-radius:3px}
   .tor-mid{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text,#eee)}
+  .room-box{position:relative;width:100%;height:270px;margin-top:10px}
+  .room-box canvas{width:100%;height:100%;display:block;border-radius:10px}
+  .anim-bar{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .anim-bar button{background:var(--ember);color:#1a120c;border:0;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer;font:inherit;font-weight:700}
+  .anim-bar button.ghost{background:var(--surface-2);color:var(--text);border:1px solid var(--line)}
+  .anim-bar input[type=range]{flex:1;min-width:140px;accent-color:var(--ember)}
+  .anim-read{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--muted)}
+  .anim-read b{color:var(--text);font-variant-numeric:tabular-nums}
+  .chip{padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
+  .smoulder-toggle{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
   [hidden]{display:none !important}
 </style>
 </head>
@@ -235,6 +245,27 @@
       Sabse zyada <b><span id="v-peak">—</span> ppm</b> tak pahunchta hai.
       WHO ki 15-minute limit <b>87 ppm</b> hai.
     </div>
+  </section>
+
+  <!-- ---------------- the night, animated ---------------- -->
+  <section class="card">
+    <h2>Raat bhar kamre mein kya hota hai</h2>
+    <div class="room-box"><canvas id="room"></canvas></div>
+    <div class="anim-bar">
+      <button id="a-play">▶ Play</button>
+      <button id="a-reset" class="ghost">↺</button>
+      <input id="a-scrub" type="range" min="0" max="199" value="0" aria-label="Samay">
+      <label class="smoulder-toggle"><input id="a-smoulder" type="checkbox"> Sulagne wala case</label>
+    </div>
+    <div class="anim-read">
+      <span>Samay <b id="a-clock">22:00</b></span>
+      <span>CO <b id="a-ppm">0</b> ppm</span>
+      <span id="a-level" class="chip">—</span>
+    </div>
+    <p class="note">Har bindu aur dhundh ki gehrai model ke asli CO hisaab se hai
+      (kamre mein hawa poori tarah mili hui maani gayi hai). Khidki par teer stack
+      effect dikhate hain: thandi hawa neeche se andar, garam hawa upar se bahar —
+      bahar jitni thand, teer utne tez. 8 ghante, 12 second mein.</p>
   </section>
 
   <!-- ---------------- chart ---------------- -->
@@ -474,6 +505,191 @@ function drawTornado(sens) {
   }).join("");
 }
 
+/* ---------- the night, animated: every frame is the model's own number ---------- */
+const OPENING = {sealed: 0, closed: 0, window_ajar: 0.25, window_open: 1};
+const LEVELS = [
+  [800, "800 ppm se upar", "var(--danger)"],
+  [400, "Emergency star (400) paar", "var(--danger)"],
+  [87,  "WHO 15-min seema paar", "var(--warn)"],
+  [30,  "WHO 1-ghanta seema paar", "var(--warn)"],
+  [0,   "Hawa saaf", "var(--safe)"]
+];
+const anim = {raw: null, d: null, pos: 0, playing: false, parts: [], t: 0, last: 0,
+              stars: Array.from({length: 26}, () => [Math.random(), Math.random() * .8, Math.random()])};
+
+function setAnim(data) {
+  anim.raw = data;
+  const sm = $("a-smoulder").checked;
+  anim.d = {
+    hours: data.curve.hours,
+    ppm: sm ? data.smouldering.ppm : data.curve.ppm,
+    burnH: data.burn_duration_h, smoulder: sm,
+    open: OPENING[data.ventilation] ?? 0,
+    tIn: data.design.t_in_c, tOut: data.design.t_out_c
+  };
+  const n = anim.d.hours.length;
+  $("a-scrub").max = n - 1;
+  anim.pos = Math.min(anim.pos, n - 1);
+}
+
+function fireState(t, d) {
+  // Flaming glows bright; smouldering glows dull red; then the bed is spent.
+  if (!d.smoulder) return t < d.burnH ? 1 : 0;
+  if (t < 0.7 * d.burnH) return 1;
+  return t < 1.3 * d.burnH ? 0.4 : 0;
+}
+
+function sample(arr, pos) {
+  const i = Math.floor(pos), f = pos - i;
+  return i + 1 < arr.length ? arr[i] * (1 - f) + arr[i + 1] * f : arr[arr.length - 1];
+}
+
+function drawRoom(dt) {
+  const cv = $("room"), dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const d = anim.d, t = sample(d.hours, anim.pos), ppm = sample(d.ppm, anim.pos);
+  const fire = fireState(t, d);
+  const x0 = 14, x1 = W * 0.78, y0 = 16, y1 = H - 26, wall = 8;
+  const wy0 = y0 + (y1 - y0) * 0.22, wy1 = y0 + (y1 - y0) * 0.62;
+
+  // Night outside.
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#0a0f1f"); sky.addColorStop(1, "#151a2b");
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  for (const [sx, sy, tw] of anim.stars) {
+    g.globalAlpha = .35 + .35 * Math.sin(anim.t * 2 + tw * 9);
+    g.fillStyle = "#fff"; g.fillRect(x1 + wall + sx * (W - x1 - wall), sy * H, 1.5, 1.5);
+  }
+  g.globalAlpha = 1;
+  g.fillStyle = "#8fb7ff"; g.font = "600 12px Inter, system-ui";
+  g.fillText(`Bahar ${d.tOut}°C`, x1 + wall + 8, H - 34);
+
+  // Room interior, then the well-mixed haze over it.
+  g.fillStyle = "#211a14"; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+  const a = Math.min(ppm / 1800, 1) * 0.62;
+  const red = Math.min(ppm / 1500, 1);
+  g.fillStyle = `rgba(${150 + 70 * red},${140 - 60 * red},${130 - 60 * red},${a})`;
+  g.fillRect(x0, y0, x1 - x0, y1 - y0);
+
+  // Bed.
+  const bx = x0 + 18, bw = (x1 - x0) * 0.36, by = y1 - 34;
+  g.fillStyle = "#4a3a2e"; g.fillRect(bx, by + 16, bw, 18);
+  g.fillStyle = "#7d6a5a"; g.fillRect(bx + 4, by + 4, bw - 8, 14);
+  g.fillStyle = "#cfc3b4"; g.fillRect(bx + 8, by - 2, 34, 10);
+
+  // Angithi: metal bucket and a coal bed whose glow follows the fire phase.
+  const ax = x0 + (x1 - x0) * 0.6, aw = 46;
+  const flick = fire ? fire * (0.85 + 0.15 * Math.sin(anim.t * 13) * Math.sin(anim.t * 7.3)) : 0;
+  if (flick) {
+    const glow = g.createRadialGradient(ax, y1 - 34, 2, ax, y1 - 34, 70 * flick + 10);
+    const c = fire > .5 ? "255,140,66" : "200,60,30";
+    glow.addColorStop(0, `rgba(${c},${.75 * flick})`); glow.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = glow; g.fillRect(ax - 90, y1 - 120, 180, 120);
+  }
+  g.fillStyle = "#3b3836";
+  g.beginPath(); g.moveTo(ax - aw / 2, y1 - 32); g.lineTo(ax + aw / 2, y1 - 32);
+  g.lineTo(ax + aw / 2 - 7, y1); g.lineTo(ax - aw / 2 + 7, y1); g.closePath(); g.fill();
+  g.fillStyle = fire > .5 ? "#ff7a2e" : fire ? "#a8321c" : "#2a2522";
+  g.beginPath(); g.ellipse(ax, y1 - 33, aw / 2 - 3, 6, 0, 0, Math.PI * 2); g.fill();
+
+  // CO as particles: count follows ppm; while burning, new ones rise from the coal.
+  const target = Math.min(170, Math.round(ppm / 11));
+  const P = anim.parts;
+  while (P.length > target) P.shift();
+  let spawn = 0;
+  while (P.length < target && spawn++ < 4) {
+    P.push(fire
+      ? {x: ax + (Math.random() - .5) * 20, y: y1 - 38, vx: (Math.random() - .5) * 20, vy: -30 - Math.random() * 30}
+      : {x: x0 + Math.random() * (x1 - x0), y: y0 + Math.random() * (y1 - y0), vx: 0, vy: 0});
+  }
+  g.fillStyle = "rgba(225,215,205,.55)";
+  for (const p of P) {
+    p.vx = p.vx * 0.97 + (Math.random() - .5) * 14;
+    p.vy = p.vy * 0.97 + (Math.random() - .5) * 14;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.x < x0 + 3) { p.x = x0 + 3; p.vx = Math.abs(p.vx); }
+    if (p.x > x1 - 3) { p.x = x1 - 3; p.vx = -Math.abs(p.vx); }
+    if (p.y < y0 + 3) { p.y = y0 + 3; p.vy = Math.abs(p.vy); }
+    if (p.y > y1 - 3) { p.y = y1 - 3; p.vy = -Math.abs(p.vy); }
+    g.beginPath(); g.arc(p.x, p.y, 2, 0, Math.PI * 2); g.fill();
+  }
+
+  // Walls, floor, ceiling.
+  g.fillStyle = "#5a4a3e";
+  g.fillRect(x0 - wall, y0 - wall, x1 - x0 + 2 * wall, wall);
+  g.fillRect(x0 - wall, y1, x1 - x0 + 2 * wall, wall);
+  g.fillRect(x0 - wall, y0, wall, y1 - y0);
+  g.fillRect(x1, y0, wall, wy0 - y0);
+  g.fillRect(x1, wy1, wall, y1 - wy1);
+
+  // Window: a pane hinged at the top, swung out by the opening fraction.
+  const ang = d.open * 1.0;
+  g.strokeStyle = "#a9d3ff"; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(x1 + wall / 2, wy0);
+  g.lineTo(x1 + wall / 2 + Math.sin(ang) * (wy1 - wy0), wy0 + Math.cos(ang) * (wy1 - wy0));
+  g.stroke();
+
+  // Stack effect: cold in low, warm out high, speed ~ sqrt(dT).
+  const dT = Math.max(d.tIn - d.tOut, 0);
+  if (d.open > 0 && dT > 0) {
+    const speed = 22 * Math.sqrt(dT / 12) * (0.5 + d.open / 2);
+    const span = 46;
+    const arrow = (x, y, dir, col) => {
+      g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x - dir * 9, y); g.lineTo(x + dir * 5, y); g.stroke();
+      g.beginPath(); g.moveTo(x + dir * 9, y); g.lineTo(x + dir * 3, y - 4); g.lineTo(x + dir * 3, y + 4); g.fill();
+    };
+    for (let k = 0; k < 3; k++) {
+      const off = (anim.t * speed + k * span / 3) % span;
+      g.globalAlpha = Math.sin(off / span * Math.PI);
+      arrow(x1 + 30 - off, wy1 - 10 - k * 6, -1, "#7cc4ff");        // in, low
+      arrow(x1 - 16 + off, wy0 + 10 + k * 6, 1, "#ff9a5a");         // out, high
+    }
+    g.globalAlpha = 1;
+  }
+
+  g.fillStyle = "#c9bcae"; g.font = "600 12px Inter, system-ui";
+  g.fillText(`Andar ${d.tIn}°C`, x0 + 8, y0 + 18);
+
+  // Readouts.
+  const mins = Math.round(t * 60) + 22 * 60;
+  $("a-clock").textContent = `${String(Math.floor(mins / 60) % 24).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+  $("a-ppm").textContent = Math.round(ppm);
+  const [, label, col] = LEVELS.find(([lv]) => ppm >= lv);
+  const chip = $("a-level");
+  chip.textContent = label; chip.style.color = col; chip.style.border = `1px solid ${col}`;
+}
+
+function animLoop(ts) {
+  const dt = Math.min((ts - (anim.last || ts)) / 1000, 0.1);
+  anim.last = ts; anim.t += dt;
+  if (anim.d) {
+    const n = anim.d.hours.length;
+    if (anim.playing) {
+      anim.pos += dt * (n - 1) / 12;
+      if (anim.pos >= n - 1) { anim.pos = n - 1; anim.playing = false; $("a-play").textContent = "▶ Play"; }
+      $("a-scrub").value = Math.floor(anim.pos);
+    }
+    drawRoom(dt);
+  }
+  requestAnimationFrame(animLoop);
+}
+
+$("a-play").addEventListener("click", () => {
+  if (!anim.d) return;
+  if (anim.pos >= anim.d.hours.length - 1) anim.pos = 0;
+  anim.playing = !anim.playing;
+  $("a-play").textContent = anim.playing ? "⏸ Pause" : "▶ Play";
+});
+$("a-reset").addEventListener("click", () => { anim.pos = 0; anim.parts.length = 0; $("a-scrub").value = 0; });
+$("a-scrub").addEventListener("input", e => { anim.pos = +e.target.value; });
+$("a-smoulder").addEventListener("change", () => anim.raw && setAnim(anim.raw));
+requestAnimationFrame(animLoop);
+
 function render(data) {
   const v = $("verdict");
   v.className = data.headline.severity;
@@ -515,6 +731,7 @@ function render(data) {
   drawTornado(data.sensitivity);
   drawBars(data.comparison, data.ventilation);
   drawDesign(data.design);
+  setAnim(data);
 }
 
 function showError(message) {
