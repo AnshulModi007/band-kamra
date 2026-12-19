@@ -141,6 +141,8 @@ Resources:
       Description: Telegram sign-up conversation for the nightly reminder.
       CodeUri: ./
       Handler: backend/telegram_webhook.lambda_handler
+      # "Abhi suno" makes one weather lookup, one Polly call and one upload.
+      Timeout: 30
       FunctionUrlConfig:
         AuthType: NONE
       Environment:
@@ -158,6 +160,11 @@ Resources:
               Resource:
                 - !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:band-kamra/telegram-*"
                 - !Ref WebhookSecret
+        - Statement:
+            - Effect: Allow
+              Action:
+                - polly:SynthesizeSpeech
+              Resource: "*"
 
   # ----------------------------------------------------------------------
   # Operations: tell a human when something goes wrong.

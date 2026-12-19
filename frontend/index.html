@@ -1171,13 +1171,25 @@ function update(st, clock) {
   }
   updateQuilt(clock);
 }
-return { renderer, scene, camera, resize, update, frontWall, render: () => renderer.render(scene, camera), FIRE, BED, WIN, PEOPLE };
+// Lighter rendering for slow devices: no shadows, at most 1x pixels, fewer haze particles.
+function setLite() {
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.enabled = false;
+  scene.traverse(o => {
+    if (o.material) o.material.needsUpdate = true;
+    if (o.isPoints && o.material === haze) o.geometry.setDrawRange(0, 600);   // 600 of 1400 haze points
+  });
+  haze.uniforms.uSize.value *= 1.5;   // each a little larger, so the haze looks the same
+  hazeLite = true;
+}
+let hazeLite = false;
+return { renderer, scene, camera, resize, update, frontWall, setLite, isLite: () => hazeLite, render: () => renderer.render(scene, camera), FIRE, BED, WIN, PEOPLE };
 }
 // ROOM3D-END
 
 const box = document.querySelector(".room-box");
 const cv = document.getElementById("room3d");
-const R = createRoom(THREE, cv), camera = R.camera;
+const R = createRoom(THREE, cv, { pixelRatio: Math.min(devicePixelRatio || 1, box.clientWidth < 560 ? 1.5 : 2) }), camera = R.camera;
 const controls = new OrbitControls(camera, cv);
 controls.target.set(-0.15, 0.95, -0.45);
 Object.assign(controls, { enableDamping: true, enablePan: false, enableZoom: false,
@@ -1190,9 +1202,18 @@ new ResizeObserver(resize).observe(box); resize();
 let onScreen = true;
 new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; }).observe(box);
 let clock = 0, last = performance.now(), fireS = 1, openS = 0;
+// Automatic quality: time 60 visible frames; if they average slower than ~30 fps, switch to the lighter mode once.
+let probe = { n: 0, t: 0 };
 function draw(st) {
   if (!onScreen) return;
-  const now = performance.now(), dt = Math.min((now - last) / 1000, .1); last = now; clock += dt;
+  const now = performance.now(), raw = (now - last) / 1000, dt = Math.min(raw, .1); last = now; clock += dt;
+  if (!R.isLite() && raw < .5) {
+    probe.n++; probe.t += raw;
+    if (probe.n >= 60) {
+      if (probe.t / probe.n > 1 / 30) { R.setLite(); resize(); }
+      probe = { n: -1e9, t: 0 };
+    }
+  }
   fireS += (st.fire - fireS) * Math.min(1, dt * 3); openS += (st.open - openS) * Math.min(1, dt * 4);
   R.update({ ...st, fire: fireS, open: openS }, clock);
   if (!userMoved) {

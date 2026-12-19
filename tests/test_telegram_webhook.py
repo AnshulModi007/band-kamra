@@ -139,5 +139,49 @@ class Conversation(unittest.TestCase):
         self.assertEqual(bot.lambda_handler(event, None)["statusCode"], 200)
 
 
+
+class ListenNow(unittest.TestCase):
+    """The "Abhi suno" button: the nightly voice note, on demand."""
+
+    def setUp(self):
+        TABLE.items.clear()
+        self.sent = []
+        self._real = bot.send_voice_now
+        bot.send_voice_now = lambda chat, item: self.sent.append(chat) or "sent"
+
+    def tearDown(self):
+        bot.send_voice_now = self._real
+
+    def signed_up(self):
+        update("/start"); update("Normal (3.5 × 3 m)"); update("1 kg")
+        update("Darwaza khidki band")
+        return update(bot.SKIP)[1]
+
+    def test_button_is_offered_after_signup(self):
+        body = self.signed_up()
+        self.assertEqual(body["reply_markup"]["keyboard"], [[bot.LISTEN]])
+
+    def test_sends_once_then_cools_down(self):
+        self.signed_up()
+        update(bot.LISTEN)
+        _, body = update("/suno")
+        self.assertEqual(self.sent, [CHAT])
+        self.assertIn("minute", body["text"])
+
+    def test_needs_a_finished_signup(self):
+        update("/start")
+        _, body = update(bot.LISTEN)
+        self.assertEqual(self.sent, [])
+        self.assertIn("/start", body["text"])
+
+    def test_voice_text_uses_this_room(self):
+        import reminder
+        minutes, _ = reminder.minutes_to_danger(
+            {"length_m": "3.5", "width_m": "3.0", "height_m": "3.0",
+             "fuel_mass_kg": "1.2", "ventilation": "closed"})
+        self.assertEqual(minutes, 19)
+        self.assertIn("19 मिनट", reminder.build_message(minutes))
+
+
 if __name__ == "__main__":
     unittest.main()

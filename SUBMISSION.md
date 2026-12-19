@@ -18,6 +18,7 @@ Tells you, in Hindi, how many minutes a closed room with a burning angithi takes
 - **Live web page:** [ S3 website URL ]
 - **Telegram bot:** [ t.me/your_bot_name ]
 - **Repository:** https://github.com/AnshulModi007/band-kamra
+- **Hear a voice note:** https://github.com/AnshulModi007/band-kamra/blob/main/docs/sample-voice-note.mp3
 - **Live API:** https://qnwgagbfgwghk7sld5nxcaniq40geflk.lambda-url.ap-south-1.on.aws/
 
 ---
@@ -31,7 +32,7 @@ What people get wrong is how fast it happens. The usual belief is that it's only
 ## What it does
 
 1. **Web page (Hinglish).** You enter your room size, how much coal and how open the window is. It shows how many minutes until the air becomes dangerous, with a likely range, a graph of the whole night and a 3D view of the room filling up. It then shows the same room with the window open, so you can see what difference a window makes and where its limit is.
-2. **Telegram bot.** Sign up with `/start` and three button taps; nothing to type. Location is optional, and it's rounded to about 1 km before it's stored.
+2. **Telegram bot.** Sign up with `/start` and three button taps; nothing to type. Location is optional, and it's rounded to about 1 km before it's stored. The **🔊 Abhi suno** button plays tonight's voice note straight away, so you can hear it without waiting for 22:30.
 3. **Nightly Hindi voice note.** At 22:30 the bot sends a voice note in Hindi with the minutes for *your* room. If the forecast low is above 15 °C, nobody is lighting an angithi, so it stays quiet. A reminder that comes every night gets ignored.
 
 For a 3.5 × 3 × 3 m bedroom with 1.2 kg of coal:
@@ -51,7 +52,7 @@ I'm a third-year chemical engineering student. The room is a continuous stirred-
 - **Honest about uncertainty.** A Monte Carlo run (150 draws) over the three inputs I'm least sure of gives every answer as a range, not a single number. A tornado chart shows which input matters most: the air-change rate and the burn rate, not the calibrated emission factor. Those are the two worth measuring next.
 - **Run backwards as a design problem.** Bisection on the air-change rate finds how much ventilation would keep the room under the WHO 15-minute limit. The stack-effect equation (BS 5925) turns that into a window gap: about 80 cm on an 8 °C night, and more than a fully open window on a mild night. **A window cannot make a burning angithi safe**, so the advice is to put it out.
 - **A fire that changes as it dies.** A two-phase (flaming, then smouldering) emission profile, solved exactly across both phases and releasing the same total CO. Result: a slightly lower peak, but the room stays above 400 ppm for 5.4 hours instead of 4.9.
-- **Checked.** 42 unit tests. The closed-form solution is checked against an independent Runge-Kutta integration of the raw mass balance and agrees to within 0.1 ppm. Every constant is cited in `SOURCES.md`, and every assumption is labelled as one.
+- **Checked.** 46 unit tests. The closed-form solution is checked against an independent Runge-Kutta integration of the raw mass balance and agrees to within 0.1 ppm. Every constant is cited in `SOURCES.md`, and every assumption is labelled as one.
 
 ## How it uses AWS
 

@@ -5,6 +5,7 @@ Anyone can subscribe to the nightly reminder by messaging the bot:
 
     /start  ->  room size  ->  coal  ->  window  ->  location (optional)  ->  done
     /status     show what is saved
+    /suno       send tonight's voice note now (also a button)
     /stop       stop the reminders
 
 Every answer is a button, so nobody has to type a number on a phone keyboard
@@ -34,6 +35,7 @@ import hmac
 import json
 import logging
 import os
+import time
 import urllib.request
 
 import boto3
@@ -81,6 +83,8 @@ WINDOWS = {
 WINDOW_LABEL = {v: k for k, v in WINDOWS.items()}
 
 SKIP = "Skip"
+LISTEN = "🔊 Abhi suno"
+LISTEN_COOLDOWN_S = 60   # one voice note a minute per person: Polly costs money
 SHARE_LOCATION = "📍 Location bhejein"
 
 DEFAULT_NIGHT_C = 8.0   # ASSUMPTION when no location is shared
@@ -191,9 +195,27 @@ def summary(item):
 
     when = ("sirf thandi raaton mein" if item.get("lat") is not None
             else "har raat")
-    lines.append(f"Hum {when} 10:30 baje Hindi voice note bhejenge.\n"
+    lines.append(f"Hum {when} 10:30 baje Hindi voice note bhejenge. "
+                 f"Abhi sunna ho to neeche *{LISTEN}* dabayein.\n"
                  f"/status — dekhein  ·  /stop — band karein")
     return "\n\n".join(lines)
+
+
+def listen_keyboard():
+    return keyboard([[LISTEN]])
+
+
+def send_voice_now(chat_id, item):
+    """Tonight's voice note, sent right away: the same words, voice and model
+    as the nightly reminder, so someone trying the bot hears what they will get.
+    """
+    try:
+        from backend import reminder        # inside Lambda (handler path backend/...)
+    except ImportError:                      # tests and local runs
+        import reminder
+    minutes, _ = reminder.minutes_to_danger(item)
+    text = reminder.build_message(minutes, reminder.tonight_min_c(item))
+    return reminder.deliver(chat_id, text, reminder.speak(text))
 
 
 # --------------------------------------------------------------------------
@@ -219,11 +241,29 @@ def handle(message):
                                ExpressionAttributeValues={":f": False})
         return reply(chat_id, "Reminders band kar diye. /start se phir shuru karein.")
 
+    if text == LISTEN or text.startswith("/suno"):
+        if not item or item.get("step") != "done":
+            return reply(chat_id, "Pehle sign-up poora karein: /start dabayein.")
+        now = int(time.time())
+        if now - int(item.get("lastListen", 0)) < LISTEN_COOLDOWN_S:
+            return reply(chat_id, "Voice note abhi bheja hai. Ek minute baad phir try karein.",
+                         listen_keyboard())
+        _table.update_item(Key={"userId": user_id},
+                           UpdateExpression="SET lastListen = :n",
+                           ExpressionAttributeValues={":n": now})
+        status = send_voice_now(chat_id, item)
+        log.info("listen-now for %s: %s", user_id, status)
+        if status != "sent":
+            return reply(chat_id, "Abhi voice note nahi bhej paaye. Thodi der baad try karein.",
+                         listen_keyboard())
+        return reply(chat_id, "Har thandi raat 10:30 baje aisa hi voice note aayega.",
+                     listen_keyboard())
+
     if text.startswith("/status"):
         if not item or item.get("step") != "done":
             return reply(chat_id, "Abhi subscription poora nahi hua. /start dabayein.")
         state = "chalu ✅" if item.get("active") else "band ⏸"
-        return reply(chat_id, f"Reminders: {state}\n\n" + summary(item))
+        return reply(chat_id, f"Reminders: {state}\n\n" + summary(item), listen_keyboard())
 
     if not item:
         return reply(chat_id, "Shuru karne ke liye /start dabayein.")
@@ -277,7 +317,7 @@ def handle(message):
         else:
             return reply(chat_id, *ask_location())
         item = _table.get_item(Key={"userId": user_id})["Item"]
-        return reply(chat_id, summary(item))
+        return reply(chat_id, summary(item), listen_keyboard())
 
     return reply(chat_id, "/status — apni setting dekhein\n/stop — reminders band\n"
                           "/start — dobara shuru")
@@ -314,6 +354,7 @@ def register_webhook(url):
         "setMyCommands": call("setMyCommands", {"commands": [
             {"command": "start", "description": "Reminder shuru karein"},
             {"command": "status", "description": "Apni setting dekhein"},
+            {"command": "suno", "description": "Voice note abhi sunein"},
             {"command": "stop", "description": "Reminders band karein"},
         ]}),
     }

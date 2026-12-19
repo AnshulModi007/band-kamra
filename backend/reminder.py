@@ -243,7 +243,9 @@ def build_message(minutes, t_out=None):
     core = _core_message(minutes)
     if t_out is None:
         return core
-    return f"आज रात तापमान {round(t_out)} डिग्री तक गिरेगा। " + core
+    # greeting first, then tonight's temperature, then the warning
+    greeting = "नमस्ते। "
+    return greeting + f"आज रात तापमान {round(t_out)} डिग्री तक गिरेगा। " + core.removeprefix(greeting)
 
 
 # --------------------------------------------------------------------------

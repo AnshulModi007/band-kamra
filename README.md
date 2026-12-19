@@ -8,6 +8,17 @@ Built for WeMakeDevs x AWS Winter Hacks, 17–20 December 2026.
 > teaching and warning tool built on a published physical model. If you can
 > afford a CO alarm, buy one.
 
+**Try it:** [web page](#) · [Telegram bot](#) · [demo video (under 3 min)](#)
+· [🔊 listen to a real voice note](docs/sample-voice-note.mp3) (16 s, Hindi)
+
+![The web page: the answer for a closed bedroom, and the same night in 3D](docs/screenshot.png)
+
+The voice note above is what the bot sends at 22:30 on a cold night, for a
+3.5 × 3 × 3 m room with 1.2 kg of coal: *"नमस्ते। आज रात तापमान 8 डिग्री तक
+गिरेगा। … आपके कमरे में अंगीठी जलाने के सिर्फ़ 19 मिनट बाद हवा ख़तरनाक हो जाती
+है। सोने से पहले अंगीठी बुझा दीजिए…"* On the bot, **🔊 Abhi suno** sends it
+right away instead of waiting for the night.
+
 **Live API** (AWS Lambda, ap-south-1):
 
 ```bash
@@ -260,7 +271,7 @@ it — so local behaviour and deployed behaviour are the same code.
 python model/model.py               # validation against the chamber experiment
 ```
 
-**Tests** — 42 of them, standard library only, no AWS needed:
+**Tests** — 46 of them, standard library only, no AWS needed:
 
 ```bash
 python -m unittest discover -s tests -v
@@ -330,7 +341,7 @@ backend/local_server.py     local dev server wrapping the real handler
 backend/build.py            builds the deployment zip
 frontend/index.html         the web page, one file (includes the 3D room)
 template.yaml               full architecture as AWS SAM
-tests/                      42 tests: physics, inversions, Monte Carlo, bot
+tests/                      46 tests: physics, inversions, Monte Carlo, bot
 SOURCES.md                  every number, with citation
 ```
 
