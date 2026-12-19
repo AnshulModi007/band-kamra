@@ -52,6 +52,16 @@
   .btn-quiet{border-color:var(--line);color:var(--text);background:transparent}
   .btn-quiet:hover{border-color:var(--ember-dim)}
   .btn svg{width:18px;height:18px;flex:none}
+  /* voice note button: four bars that move only while it plays */
+  .voice .eq{display:inline-flex;align-items:center;gap:2px;height:18px}
+  .voice .eq i{display:block;width:3px;height:6px;border-radius:2px;background:currentColor}
+  .voice .eq i:nth-child(2){height:12px} .voice .eq i:nth-child(3){height:16px} .voice .eq i:nth-child(4){height:9px}
+  .voice[aria-pressed="true"]{border-color:var(--ember);color:var(--ember)}
+  .voice[aria-pressed="true"] .eq i{animation:eq .9s ease-in-out infinite alternate}
+  .voice[aria-pressed="true"] .eq i:nth-child(2){animation-delay:-.3s} .voice[aria-pressed="true"] .eq i:nth-child(3){animation-delay:-.6s} .voice[aria-pressed="true"] .eq i:nth-child(4){animation-delay:-.15s}
+  @keyframes eq{from{height:4px}to{height:17px}}
+  .voice-time{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:500}
+  .voice-time:empty{display:none}
 
   .layout{display:grid;gap:18px}
   .rail,.stage{display:grid;gap:18px;align-content:start;min-width:0}
@@ -231,9 +241,14 @@
         <a class="btn btn-primary" id="bot-link" href="#" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.2-8.3c.4-.4-.1-.6-.6-.2L6.1 13.1 1.2 11.6c-1-.3-1.1-1 .2-1.5L20.6 2.8c.9-.3 1.6.2 1.3 1.5z"/></svg>
           <span data-en="Get a nightly reminder on Telegram">Telegram par raat ka reminder lein</span></a>
-        <a class="btn btn-quiet" href="https://github.com/AnshulModi007/band-kamra/raw/main/docs/sample-voice-note.mp3" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 9v6M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
-          <span data-en="Hear a reminder voice note">Reminder ka voice note sunein</span></a>
+        <button class="btn btn-quiet voice" id="voice-btn" type="button" aria-pressed="false">
+          <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span id="voice-label" data-en="Hear a reminder voice note">Reminder ka voice note sunein</span>
+          <span class="voice-time" id="voice-time"></span></button>
+        <audio id="voice" preload="none">
+          <source src="voice-note.mp3" type="audio/mpeg">
+          <source src="https://raw.githubusercontent.com/AnshulModi007/band-kamra/main/docs/sample-voice-note.mp3" type="audio/mpeg">
+        </audio>
       </div>
     </div>
   </header>
@@ -1053,6 +1068,21 @@ $("checklist").addEventListener("change", () => {
   const boxes = [...document.querySelectorAll("#checklist input")];
   $("ready").hidden = !boxes.every(b => b.checked);
 });
+
+/* ---------- voice note: plays on the page, no download ---------- */
+(() => {
+  const btn = $("voice-btn"), au = $("voice"), time = $("voice-time");
+  const mmss = x => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
+  const show = () => { time.textContent = au.duration ? `${mmss(au.currentTime)} / ${mmss(au.duration)}` : ""; };
+  btn.addEventListener("click", () => {
+    if (au.paused) au.play().catch(() => { time.textContent = tx("chal nahi paaya", "could not play"); });
+    else au.pause();
+  });
+  au.addEventListener("play", () => btn.setAttribute("aria-pressed", "true"));
+  au.addEventListener("pause", () => btn.setAttribute("aria-pressed", "false"));
+  au.addEventListener("ended", () => { au.currentTime = 0; time.textContent = ""; });
+  au.addEventListener("timeupdate", show);
+})();
 
 document.querySelectorAll(".lang-switch button").forEach(b => b.addEventListener("click", () => applyLang(b.dataset.lang)));
 if (LANG === "en") applyLang("en");
