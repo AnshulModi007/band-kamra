@@ -16,7 +16,7 @@ Tells you, in Hindi, how many minutes a closed room with a burning angithi takes
 
 - **Demo video (under 3 min):** [ YouTube link ]
 - **Live web page:** [ S3 website URL ]
-- **Telegram bot:** [ t.me/your_bot_name ]
+- **Telegram bot:** https://t.me/Band_Kamra_bot
 - **Repository:** https://github.com/AnshulModi007/band-kamra
 - **Hear a voice note:** https://github.com/AnshulModi007/band-kamra/blob/main/docs/sample-voice-note.mp3
 - **Live API:** https://qnwgagbfgwghk7sld5nxcaniq40geflk.lambda-url.ap-south-1.on.aws/
