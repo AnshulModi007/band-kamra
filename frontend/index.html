@@ -115,6 +115,25 @@
   .peak{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
   .peak b{color:var(--text);font-weight:600}
 
+  .clock{margin-top:10px;font-size:17px;line-height:1.4}
+  .clock b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .critical .clock b{color:var(--danger)} .warning .clock b{color:var(--warn)} .ok .clock b{color:var(--safe)}
+  .v-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .btn-wa{background:#25d366;color:#06240f}
+  .btn-wa:hover{background:#3be07a}
+  .copied{font-size:14px;color:var(--safe);align-self:center}
+
+  /* ---------- tonight's checklist ---------- */
+  .check-list{list-style:none;display:grid;gap:8px}
+  .check-list label{display:flex;gap:12px;align-items:flex-start;min-height:44px;padding:10px 12px;border-radius:var(--radius-s);
+                    background:var(--surface-2);border:1px solid var(--line);cursor:pointer;font-size:16px;line-height:1.4}
+  .check-list input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--safe)}
+  .check-list label:has(input:checked){border-color:#3e7563;background:#16271f}
+  .check-list small{display:block;color:var(--muted);font-size:14px}
+  .ready{margin-top:12px;font-size:16px;font-weight:600;color:var(--safe)}
+  .sos{margin-top:14px;padding:12px 14px;border-radius:var(--radius-s);border:1px solid #8a3340;background:#2a1820;font-size:15px;line-height:1.5}
+  .sos b{color:var(--text)}
+
   /* ---------- the room ---------- */
   .room-box{position:relative;width:100%;height:clamp(300px,44vw,500px);border-radius:12px;overflow:hidden;background:#0b0d16}
   .room-box canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -219,10 +238,18 @@
     <div class="big"><span class="n" id="v-number">—</span><span class="unit" id="v-unit">minute</span></div>
     <p class="say-hi hi" id="v-hi">Hisaab lagaya ja raha hai…</p>
     <p class="say-en" id="v-en"></p>
+    <p class="clock" id="v-clock" hidden></p>
     <p class="range" id="v-range"></p>
     <div class="peak">
       Sabse zyada <b><span id="v-peak">—</span> ppm</b> tak pahunchta hai.
       WHO ki 15-minute limit <b>87 ppm</b> hai.
+    </div>
+    <div class="v-actions">
+      <a class="btn btn-wa" id="share-wa" href="#" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>
+        WhatsApp par bhejein</a>
+      <button class="btn btn-quiet" id="share-copy" type="button">Link copy karein</button>
+      <span class="copied" id="copied" hidden>Copy ho gaya</span>
     </div>
   </section>
 
@@ -242,9 +269,10 @@
       <div class="field"><label for="height_m">Unchai (m)</label><input id="height_m" type="number" inputmode="decimal" value="3" step="0.1" min="1.5" max="10"></div>
     </div>
 
-    <div class="dims two">
-      <div class="field"><label for="fuel_mass_kg">Angithi mein koyla (kg)</label><input id="fuel_mass_kg" type="number" inputmode="decimal" value="1.2" step="0.1" min="0.05" max="20"></div>
-      <div class="field"><label for="t_out_c">Aaj raat bahar (°C)</label><input id="t_out_c" type="number" inputmode="numeric" value="8" step="1" min="-30" max="35"></div>
+    <div class="dims">
+      <div class="field"><label for="fuel_mass_kg">Koyla (kg)</label><input id="fuel_mass_kg" type="number" inputmode="decimal" value="1.2" step="0.1" min="0.05" max="20"></div>
+      <div class="field"><label for="t_out_c">Bahar (°C)</label><input id="t_out_c" type="number" inputmode="numeric" value="8" step="1" min="-30" max="35"></div>
+      <div class="field"><label for="lit_at">Kab jalayi</label><input id="lit_at" type="time" value="22:00"></div>
     </div>
 
     <div class="vent-head">
@@ -277,6 +305,19 @@
       <p class="note">Dhundh ki gehrai model ke asli CO hisaab se hai (kamre ki hawa poori tarah mili hui maani gayi hai).
       Khidki par teer stack effect dikhate hain: thandi hawa neeche se andar, garam hawa upar se bahar. Bahar jitni thand, teer utne tez.</p>
     </details>
+  </section>
+
+  <section class="card" aria-labelledby="h-tonight">
+    <h2 id="h-tonight">Aaj raat sone se pehle<small>Har cheez par tick karein.</small></h2>
+    <ul class="check-list" id="checklist">
+      <li><label><input type="checkbox"><span>Angithi bujha di, ya kamre se bahar rakh di<small>Raakh bhi CO banati rehti hai jab tak garam hai.</small></span></label></li>
+      <li><label><input type="checkbox"><span id="chk-window">Khidki thodi khuli chhodi<small>Band kamre mein hawa ka raasta chahiye.</small></span></label></li>
+      <li><label><input type="checkbox"><span>Darwaze ke neeche ki jhiri kapde se band nahi ki<small>Yahi jhiri hawa andar aane ka raasta hai.</small></span></label></li>
+      <li><label><input type="checkbox"><span>Ghar mein sabko bata diya ki angithi bujhi hai<small>Kisi ne raat mein dobara na jala di ho.</small></span></label></li>
+    </ul>
+    <p class="ready" id="ready" hidden>Aaj raat ke liye taiyaar. Shubh ratri.</p>
+    <p class="sos"><b>Sir dard, chakkar, ulti ya bahut neend aaye?</b> Turant sabko kamre se bahar khuli hawa mein le jaayein,
+      darwaze khidki khol dein, aur <b>112</b> par call karein.</p>
   </section>
 
   <section class="card" aria-labelledby="h-chart">
@@ -683,7 +724,7 @@ function drawRoom(dt) {
 }
 
 function readouts(t, ppm) {
-  const mins = Math.round(t * 60) + 22 * 60;
+  const mins = Math.round(t * 60) + litMinutes();
   $("a-clock").textContent = `${String(Math.floor(mins / 60) % 24).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
   $("a-ppm").textContent = Math.round(ppm);
   const [, label, col] = LEVELS.find(([lv]) => ppm >= lv);
@@ -739,27 +780,30 @@ function render(data) {
   $("v-for").textContent = forText;
 
   const crossing = data.crossings["400"] || data.crossings["800"];
+  showClock(crossing ? crossing.minutes : data.crossings["87"] ? data.crossings["87"].minutes : null, !!crossing);
   if (crossing) {
-    $("v-number").textContent = crossing.minutes;
+    countTo($("v-number"), crossing.minutes);
     $("v-unit").textContent = "minute baad khatra";
   } else if (data.crossings["87"]) {
-    $("v-number").textContent = data.crossings["87"].minutes;
+    countTo($("v-number"), data.crossings["87"].minutes);
     $("v-unit").textContent = "minute baad hawa kharab";
   } else {
-    $("v-number").textContent = data.peak_ppm;
+    countTo($("v-number"), data.peak_ppm);
     $("v-unit").textContent = "ppm · limit ke andar";
   }
 
   $("v-hi").textContent = data.headline.hi;
   $("v-en").textContent = data.headline.en;
   $("v-peak").textContent = data.peak_ppm;
+  last = data;
+  shareLinks();
   // the phone dock repeats the answer while the form is being edited
   const dock = $("dock");
   dock.classList.remove("critical", "warning", "ok"); dock.classList.add(data.headline.severity);
-  if ($("dock-n").textContent !== "—" && ($("dock-n").textContent !== $("v-number").textContent || $("dock-peak").textContent !== String(data.peak_ppm))) {
+  if ($("dock-n").textContent !== "—" && ($("dock-n").textContent !== $("v-number").dataset.target || $("dock-peak").textContent !== String(data.peak_ppm))) {
     dock.classList.remove("flash"); void dock.offsetWidth; dock.classList.add("flash");
   }
-  $("dock-n").textContent = $("v-number").textContent;
+  $("dock-n").textContent = $("v-number").dataset.target;
   $("dock-unit").textContent = $("v-unit").textContent;
   $("dock-peak").textContent = data.peak_ppm;
 
@@ -784,6 +828,10 @@ function render(data) {
   drawTornado(data.sensitivity);
   drawBars(data.comparison, data.ventilation);
   drawDesign(data.design);
+  const gap = data.design && data.design.window_gap_cm;
+  $("chk-window").firstChild.textContent = gap && data.design.achievable
+    ? `Khidki kam se kam ${Math.ceil(gap)} cm khuli chhodi`
+    : "Khidki thodi khuli chhodi";
   setAnim(data);
 }
 
@@ -886,6 +934,70 @@ $("presets").addEventListener("click", e => {
   $("width_m").value  = btn.dataset.w;
   $("height_m").value = btn.dataset.h;
   checkSoon();
+});
+
+/* ---------- clock time, sharing, checklist ---------- */
+let last = null;
+function litMinutes() {
+  const [h, m] = ($("lit_at").value || "22:00").split(":").map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+function clockText(total) {
+  const h = Math.floor(total / 60) % 24, m = total % 60;
+  const part = h < 4 ? "raat" : h < 12 ? "subah" : h < 17 ? "dopahar" : h < 19 ? "shaam" : "raat";
+  return `${part} ${h % 12 || 12}:${String(m).padStart(2, "0")} baje`;
+}
+function showClock(minutes, danger) {
+  const el = $("v-clock");
+  if (minutes == null) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = "";
+  const b = document.createElement("b");
+  b.textContent = clockText(litMinutes() + minutes);
+  el.append(`${clockText(litMinutes())} angithi jalayi, toh `, b,
+             danger ? " tak hawa khatarnak ho jayegi." : " tak hawa kharab ho jayegi.");
+}
+$("lit_at").addEventListener("input", () => {
+  if (!last) return;
+  const c = last.crossings["400"] || last.crossings["800"];
+  showClock(c ? c.minutes : last.crossings["87"] ? last.crossings["87"].minutes : null, !!c);
+  shareLinks();
+});
+
+// count from the old number to the new one, so a change is visible
+function countTo(el, to) {
+  const from = parseFloat(el.dataset.target) || 0;
+  el.dataset.target = to;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !from || from === to) { el.textContent = to; return; }
+  const t0 = performance.now(), dur = 450;
+  (function step(now) {
+    const k = Math.min(1, (now - t0) / dur), e = 1 - (1 - k) ** 3;
+    el.textContent = Math.round(from + (to - from) * e);
+    if (k < 1 && el.dataset.target == to) requestAnimationFrame(step);
+  })(t0);
+}
+
+function pageUrl() {
+  return /^https?:/.test(location.href) ? location.href.split("#")[0] : "https://github.com/AnshulModi007/band-kamra";
+}
+function shareText() {
+  if (!last) return "";
+  const L = +$("length_m").value, W = +$("width_m").value, c = last.crossings["400"] || last.crossings["800"];
+  const what = c
+    ? `${L} x ${W} m ke band kamre mein angithi jalakar sone par sirf ${c.minutes} minute mein hawa khatarnak ho jaati hai (${clockText(litMinutes() + c.minutes)} tak).`
+    : `${L} x ${W} m ke kamre mein bhi angithi se carbon monoxide banti hai, jo na dikhti hai na sungh mein aati hai.`;
+  return `${what} Sone se pehle angithi bujha dein aur khidki thodi khuli rakhein.\nApna kamra check karein: ${pageUrl()}`;
+}
+function shareLinks() { $("share-wa").href = "https://wa.me/?text=" + encodeURIComponent(shareText()); }
+$("share-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(shareText()); }
+  catch { const t = document.createElement("textarea"); t.value = shareText(); document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
+  $("copied").hidden = false; setTimeout(() => $("copied").hidden = true, 2000);
+});
+
+$("checklist").addEventListener("change", () => {
+  const boxes = [...document.querySelectorAll("#checklist input")];
+  $("ready").hidden = !boxes.every(b => b.checked);
 });
 
 check();
