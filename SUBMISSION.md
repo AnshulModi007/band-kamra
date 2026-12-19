@@ -31,7 +31,7 @@ What people get wrong is how fast it happens. The usual belief is that it's only
 
 ## What it does
 
-1. **Web page (Hinglish).** You enter your room size, how much coal and how open the window is. It shows how many minutes until the air becomes dangerous, with a likely range, a graph of the whole night and a 3D view of the room filling up. It then shows the same room with the window open, so you can see what difference a window makes and where its limit is.
+1. **Web page (Hinglish, with an English switch).** You enter your room size, how much coal, how open the window is and when the angithi was lit. It shows how many minutes until the air becomes dangerous, with a likely range, a graph of the whole night and a 3D view of the room filling up. It then shows the same room with the window open, so you can see what difference a window makes and where its limit is. It gives the clock time the air turns dangerous, a before-sleep checklist, and a WhatsApp share so the warning can reach family groups.
 2. **Telegram bot.** Sign up with `/start` and three button taps; nothing to type. Location is optional, and it's rounded to about 1 km before it's stored. The **🔊 Abhi suno** button plays tonight's voice note straight away, so you can hear it without waiting for 22:30.
 3. **Nightly Hindi voice note.** At 22:30 the bot sends a voice note in Hindi with the minutes for *your* room. If the forecast low is above 15 °C, nobody is lighting an angithi, so it stays quiet. A reminder that comes every night gets ignored.
 

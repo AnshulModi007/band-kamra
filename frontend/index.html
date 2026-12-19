@@ -206,24 +206,34 @@
   @media (prefers-reduced-motion:reduce){
     *,*::before{animation:none !important;transition:none !important}
   }
+  .lang{display:flex;justify-content:flex-end;margin-bottom:6px}
+  .lang-switch{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--surface)}
+  .lang-switch button{min-height:38px;min-width:76px;padding:4px 14px;border:0;border-radius:999px;background:transparent;
+                      color:var(--muted);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+  .lang-switch button[aria-pressed="true"]{background:var(--text);color:var(--bg)}
+  html[lang="en"] .hi-only{display:none}
   [hidden]{display:none !important}
 </style>
 </head>
 <body>
 <div class="wrap">
 
+  <div class="lang"><div class="lang-switch" role="group" aria-label="Language / भाषा">
+    <button type="button" data-lang="hi" aria-pressed="true">हिंदी</button><button type="button" data-lang="en" aria-pressed="false">English</button>
+  </div></div>
+
   <header>
     <h1 class="hi">बंद कमरा<span class="lat">Band Kamra</span></h1>
     <div>
-      <p class="lede">Angithi jalakar band kamre mein sone se pehle dekhiye: aapke kamre ki hawa kitne minute mein khatarnak ho jaati hai.</p>
-      <p class="lede-en">A carbon monoxide check for rooms heated by a coal angithi.</p>
+      <p class="lede" data-en="Before you sleep in a closed room with a coal angithi burning, see how many minutes it takes for the air in your room to turn dangerous.">Angithi jalakar band kamre mein sone se pehle dekhiye: aapke kamre ki hawa kitne minute mein khatarnak ho jaati hai.</p>
+      <p class="lede-en hi-only">A carbon monoxide check for rooms heated by a coal angithi.</p>
       <div class="actions">
         <a class="btn btn-primary" id="bot-link" href="#" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.2-8.3c.4-.4-.1-.6-.6-.2L6.1 13.1 1.2 11.6c-1-.3-1.1-1 .2-1.5L20.6 2.8c.9-.3 1.6.2 1.3 1.5z"/></svg>
-          Telegram par raat ka reminder lein</a>
+          <span data-en="Get a nightly reminder on Telegram">Telegram par raat ka reminder lein</span></a>
         <a class="btn btn-quiet" href="https://github.com/AnshulModi007/band-kamra/raw/main/docs/sample-voice-note.mp3" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 9v6M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
-          Reminder ka voice note sunein</a>
+          <span data-en="Hear a reminder voice note">Reminder ka voice note sunein</span></a>
       </div>
     </div>
   </header>
@@ -236,96 +246,96 @@
   <section id="verdict" class="loading" aria-live="polite">
     <p class="for" id="v-for"></p>
     <div class="big"><span class="n" id="v-number">—</span><span class="unit" id="v-unit">minute</span></div>
-    <p class="say-hi hi" id="v-hi">Hisaab lagaya ja raha hai…</p>
-    <p class="say-en" id="v-en"></p>
+    <p class="say-hi hi" id="v-hi" data-en="Working it out…">Hisaab lagaya ja raha hai…</p>
+    <p class="say-en hi-only" id="v-en"></p>
     <p class="clock" id="v-clock" hidden></p>
     <p class="range" id="v-range"></p>
-    <div class="peak">
+    <div class="peak" data-en="Peaks at <b><span id='v-peak'>—</span> ppm</b>. The WHO 15-minute limit is <b>87 ppm</b>.">
       Sabse zyada <b><span id="v-peak">—</span> ppm</b> tak pahunchta hai.
       WHO ki 15-minute limit <b>87 ppm</b> hai.
     </div>
     <div class="v-actions">
       <a class="btn btn-wa" id="share-wa" href="#" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>
-        WhatsApp par bhejein</a>
-      <button class="btn btn-quiet" id="share-copy" type="button">Link copy karein</button>
-      <span class="copied" id="copied" hidden>Copy ho gaya</span>
+        <span data-en="Share on WhatsApp">WhatsApp par bhejein</span></a>
+      <button class="btn btn-quiet" id="share-copy" type="button" data-en="Copy message">Link copy karein</button>
+      <span class="copied" id="copied" hidden data-en="Copied">Copy ho gaya</span>
     </div>
   </section>
 
 
   <section class="card" aria-labelledby="h-room">
-    <h2 id="h-room">Aapka kamra</h2>
+    <h2 id="h-room" data-en="Your room">Aapka kamra</h2>
 
     <div class="presets" id="presets">
-      <button class="preset" data-l="2.5" data-w="2.5" data-h="2.8">Chhota<small>2.5 × 2.5 m</small></button>
-      <button class="preset" data-l="3.5" data-w="3" data-h="3" aria-pressed="true">Normal<small>3.5 × 3 m</small></button>
-      <button class="preset" data-l="4.5" data-w="4" data-h="3.2">Bada<small>4.5 × 4 m</small></button>
+      <button class="preset" data-l="2.5" data-w="2.5" data-h="2.8" data-en="Small<small>2.5 × 2.5 m</small>">Chhota<small>2.5 × 2.5 m</small></button>
+      <button class="preset" data-l="3.5" data-w="3" data-h="3" aria-pressed="true" data-en="Normal<small>3.5 × 3 m</small>">Normal<small>3.5 × 3 m</small></button>
+      <button class="preset" data-l="4.5" data-w="4" data-h="3.2" data-en="Large<small>4.5 × 4 m</small>">Bada<small>4.5 × 4 m</small></button>
     </div>
 
     <div class="dims">
-      <div class="field"><label for="length_m">Lambai (m)</label><input id="length_m" type="number" inputmode="decimal" value="3.5" step="0.1" min="0.5" max="20"></div>
-      <div class="field"><label for="width_m">Chaudai (m)</label><input id="width_m" type="number" inputmode="decimal" value="3" step="0.1" min="0.5" max="20"></div>
-      <div class="field"><label for="height_m">Unchai (m)</label><input id="height_m" type="number" inputmode="decimal" value="3" step="0.1" min="1.5" max="10"></div>
+      <div class="field"><label for="length_m" data-en="Length (m)">Lambai (m)</label><input id="length_m" type="number" inputmode="decimal" value="3.5" step="0.1" min="0.5" max="20"></div>
+      <div class="field"><label for="width_m" data-en="Width (m)">Chaudai (m)</label><input id="width_m" type="number" inputmode="decimal" value="3" step="0.1" min="0.5" max="20"></div>
+      <div class="field"><label for="height_m" data-en="Height (m)">Unchai (m)</label><input id="height_m" type="number" inputmode="decimal" value="3" step="0.1" min="1.5" max="10"></div>
     </div>
 
     <div class="dims">
-      <div class="field"><label for="fuel_mass_kg">Koyla (kg)</label><input id="fuel_mass_kg" type="number" inputmode="decimal" value="1.2" step="0.1" min="0.05" max="20"></div>
-      <div class="field"><label for="t_out_c">Bahar (°C)</label><input id="t_out_c" type="number" inputmode="numeric" value="8" step="1" min="-30" max="35"></div>
-      <div class="field"><label for="lit_at">Kab jalayi</label><input id="lit_at" type="time" value="22:00"></div>
+      <div class="field"><label for="fuel_mass_kg" data-en="Coal (kg)">Koyla (kg)</label><input id="fuel_mass_kg" type="number" inputmode="decimal" value="1.2" step="0.1" min="0.05" max="20"></div>
+      <div class="field"><label for="t_out_c" data-en="Outside (°C)">Bahar (°C)</label><input id="t_out_c" type="number" inputmode="numeric" value="8" step="1" min="-30" max="35"></div>
+      <div class="field"><label for="lit_at" data-en="Lit at">Kab jalayi</label><input id="lit_at" type="time" value="22:00"></div>
     </div>
 
     <div class="vent-head">
-      <label for="vent">Darwaza aur khidki</label>
+      <label for="vent" data-en="Door and window">Darwaza aur khidki</label>
       <span class="val" id="vent-label">Darwaza khidki band</span>
     </div>
     <input type="range" id="vent" min="0" max="3" step="1" value="1" aria-describedby="vent-label">
-    <div class="ticks" aria-hidden="true"><span>Sab band</span><span>Band</span><span>Thodi khuli</span><span>Poori khuli</span></div>
+    <div class="ticks" aria-hidden="true"><span data-en="Sealed">Sab band</span><span data-en="Closed">Band</span><span data-en="Ajar">Thodi khuli</span><span data-en="Open">Poori khuli</span></div>
   </section>
 
   </div><!-- /rail -->
   <div class="stage">
 
   <section class="card" aria-labelledby="h-night">
-    <h2 id="h-night">Raat bhar kamre mein kya hota hai<small>8 ghante, 12 second mein. Ghumane ke liye drag karein.</small></h2>
-    <div class="room-box"><canvas id="room"></canvas><canvas id="room3d"></canvas><span class="room-tip">drag karein</span></div>
+    <h2 id="h-night" data-en="What happens in the room overnight<small>8 hours in 12 seconds. Drag to turn the room.</small>">Raat bhar kamre mein kya hota hai<small>8 ghante, 12 second mein. Ghumane ke liye drag karein.</small></h2>
+    <div class="room-box"><canvas id="room"></canvas><canvas id="room3d"></canvas><span class="room-tip" data-en="drag">drag karein</span></div>
     <div class="anim-bar">
       <button id="a-play">▶ Play</button>
       <button id="a-reset" class="ghost" aria-label="Shuru se">↺</button>
       <input id="a-scrub" type="range" min="0" max="199" value="0" aria-label="Samay">
     </div>
     <div class="anim-read">
-      <span>Samay <b id="a-clock">22:00</b></span>
+      <span><span data-en="Time">Samay</span> <b id="a-clock">22:00</b></span>
       <span>CO <b id="a-ppm">0</b> ppm</span>
       <span id="a-level" class="chip">—</span>
-      <label class="smoulder-toggle"><input id="a-smoulder" type="checkbox"> Sulagne wala case</label>
+      <label class="smoulder-toggle"><input id="a-smoulder" type="checkbox"> <span data-en="Smouldering case">Sulagne wala case</span></label>
     </div>
-    <p class="note">Dhundh sirf samjhane ke liye hai: asli carbon monoxide na dikhti hai, na sungh mein aati hai.</p>
-    <details class="how"><summary>Yeh kaise dikhaya gaya hai?</summary>
-      <p class="note">Dhundh ki gehrai model ke asli CO hisaab se hai (kamre ki hawa poori tarah mili hui maani gayi hai).
+    <p class="note" data-en="The haze is only there to explain: real carbon monoxide cannot be seen or smelled.">Dhundh sirf samjhane ke liye hai: asli carbon monoxide na dikhti hai, na sungh mein aati hai.</p>
+    <details class="how"><summary data-en="How is this shown?">Yeh kaise dikhaya gaya hai?</summary>
+      <p class="note" data-en="The haze density follows the CO the model calculates (the room air is assumed fully mixed). Arrows at the window show the stack effect: cold air comes in low and warm air leaves high. The colder it is outside, the faster the arrows.">Dhundh ki gehrai model ke asli CO hisaab se hai (kamre ki hawa poori tarah mili hui maani gayi hai).
       Khidki par teer stack effect dikhate hain: thandi hawa neeche se andar, garam hawa upar se bahar. Bahar jitni thand, teer utne tez.</p>
     </details>
   </section>
 
   <section class="card" aria-labelledby="h-tonight">
-    <h2 id="h-tonight">Aaj raat sone se pehle<small>Har cheez par tick karein.</small></h2>
+    <h2 id="h-tonight" data-en="Tonight, before you sleep<small>Tick each one.</small>">Aaj raat sone se pehle<small>Har cheez par tick karein.</small></h2>
     <ul class="check-list" id="checklist">
-      <li><label><input type="checkbox"><span>Angithi bujha di, ya kamre se bahar rakh di<small>Raakh bhi CO banati rehti hai jab tak garam hai.</small></span></label></li>
+      <li><label><input type="checkbox"><span data-en="Put the angithi out, or moved it out of the room<small>Hot ash keeps making CO.</small>">Angithi bujha di, ya kamre se bahar rakh di<small>Raakh bhi CO banati rehti hai jab tak garam hai.</small></span></label></li>
       <li><label><input type="checkbox"><span id="chk-window">Khidki thodi khuli chhodi<small>Band kamre mein hawa ka raasta chahiye.</small></span></label></li>
-      <li><label><input type="checkbox"><span>Darwaze ke neeche ki jhiri kapde se band nahi ki<small>Yahi jhiri hawa andar aane ka raasta hai.</small></span></label></li>
-      <li><label><input type="checkbox"><span>Ghar mein sabko bata diya ki angithi bujhi hai<small>Kisi ne raat mein dobara na jala di ho.</small></span></label></li>
+      <li><label><input type="checkbox"><span data-en="Left the gap under the door open, not stuffed with cloth<small>That gap is how fresh air gets in.</small>">Darwaze ke neeche ki jhiri kapde se band nahi ki<small>Yahi jhiri hawa andar aane ka raasta hai.</small></span></label></li>
+      <li><label><input type="checkbox"><span data-en="Told everyone at home the angithi is out<small>So nobody lights it again in the night.</small>">Ghar mein sabko bata diya ki angithi bujhi hai<small>Kisi ne raat mein dobara na jala di ho.</small></span></label></li>
     </ul>
-    <p class="ready" id="ready" hidden>Aaj raat ke liye taiyaar. Shubh ratri.</p>
-    <p class="sos"><b>Sir dard, chakkar, ulti ya bahut neend aaye?</b> Turant sabko kamre se bahar khuli hawa mein le jaayein,
+    <p class="ready" id="ready" hidden data-en="Ready for tonight. Good night.">Aaj raat ke liye taiyaar. Shubh ratri.</p>
+    <p class="sos" data-en="<b>Headache, dizziness, vomiting or unusually sleepy?</b> Get everyone out into fresh air at once, open the doors and windows, and call <b>112</b>."><b>Sir dard, chakkar, ulti ya bahut neend aaye?</b> Turant sabko kamre se bahar khuli hawa mein le jaayein,
       darwaze khidki khol dein, aur <b>112</b> par call karein.</p>
   </section>
 
   <section class="card" aria-labelledby="h-chart">
-    <h2 id="h-chart">Carbon monoxide, raat bhar</h2>
+    <h2 id="h-chart" data-en="Carbon monoxide through the night">Carbon monoxide, raat bhar</h2>
     <div class="chart-box"><canvas id="chart" aria-label="Carbon monoxide ka graph, ghanton ke saath"></canvas></div>
     <p class="note" id="s-note"></p>
-    <details class="how"><summary>Graph kaise padhein?</summary>
-      <p class="note">Line: sabse sambhav andaaza. Halka hissa: 150 simulations ka 10–90% daayra, jismein koyle ki jalne ki raftaar,
+    <details class="how"><summary data-en="How to read the graph">Graph kaise padhein?</summary>
+      <p class="note" data-en="Line: the most likely estimate. Shaded band: the 10–90% range of 150 simulations, covering uncertainty in burn rate, emission factor and room air exchange. Dotted line: the last 30% of the coal smoulders slowly and makes more CO; the same total CO, spread over a longer time.">Line: sabse sambhav andaaza. Halka hissa: 150 simulations ka 10–90% daayra, jismein koyle ki jalne ki raftaar,
       emission factor aur kamre ki hawa, teeno ki anishchitta shaamil hai. Dotted line: aakhri 30% koyla dheere sulagta hai aur
       zyada CO banata hai. Kul CO utni hi, par der tak.</p>
     </details>
@@ -333,26 +343,26 @@
 
   <div class="pair">
     <section class="card" aria-labelledby="h-bars">
-      <h2 id="h-bars">Ek khidki kitna farak laati hai<small>Sabse zyada CO, isi kamre aur koyle ke saath</small></h2>
+      <h2 id="h-bars" data-en="How much difference one window makes<small>Highest CO, same room and coal</small>">Ek khidki kitna farak laati hai<small>Sabse zyada CO, isi kamre aur koyle ke saath</small></h2>
       <div class="bars" id="bars"></div>
     </section>
 
     <section class="card" aria-labelledby="h-design">
-      <h2 id="h-design">Kitni hawa chahiye?</h2>
+      <h2 id="h-design" data-en="How much air is needed?">Kitni hawa chahiye?</h2>
       <p class="design-say" id="d-say">—</p>
       <div class="window-viz">
         <span class="win"><span class="gap" id="d-gap" style="width:0"></span></span>
-        <div class="win-cap"><span>khidki band</span><span id="d-cap">poori khuli</span></div>
+        <div class="win-cap"><span data-en="window shut">khidki band</span><span id="d-cap">poori khuli</span></div>
       </div>
-      <details class="how"><summary>Yeh kaise nikala?</summary><p class="note" id="d-note"></p></details>
+      <details class="how"><summary data-en="How was this worked out?">Yeh kaise nikala?</summary><p class="note" id="d-note"></p></details>
     </section>
   </div>
 
   <section class="card" aria-labelledby="h-tor">
-    <h2 id="h-tor">Kaunsa andaaza sabse zyada farak daalta hai?<small>Sabse lambi patti wale input ko naapna sabse zaroori hai.</small></h2>
+    <h2 id="h-tor" data-en="Which assumption matters most?<small>The longest bar is the one most worth measuring.</small>">Kaunsa andaaza sabse zyada farak daalta hai?<small>Sabse lambi patti wale input ko naapna sabse zaroori hai.</small></h2>
     <div class="tor" id="tor"></div>
-    <details class="how"><summary>Yeh kaise nikala?</summary>
-      <p class="note">Har input ko uske kam aur zyada mulya par le jaakar sabse ooncha CO (ppm) dekha gaya, baaki inputs ko unke
+    <details class="how"><summary data-en="How was this worked out?">Yeh kaise nikala?</summary>
+      <p class="note" data-en="Each input was moved to its low and high value and the highest CO (ppm) recorded, with the other inputs held at their most likely values.">Har input ko uske kam aur zyada mulya par le jaakar sabse ooncha CO (ppm) dekha gaya, baaki inputs ko unke
       sabse sambhav mulya par rakhte hue.</p>
     </details>
   </section>
@@ -360,12 +370,12 @@
   </div><!-- /stage -->
   </div><!-- /layout -->
 
-  <footer>
+  <footer data-en="<b>Remember:</b> Band Kamra estimates the danger from published research. It cannot replace a carbon monoxide detector. Do not take it to mean that burning a fire in a closed room is safe.">
     <b>Yaad rakhein:</b> Band Kamra published research se khatre ka andaaza lagata hai. Yeh carbon monoxide detector
     ki jagah nahi le sakta. Isse yeh na samjhein ki band kamre mein aag jalana safe hai.
   </footer>
 
-  <p class="credit">
+  <p class="credit" data-en="The model is calibrated against the BAM/BfR chamber test, and the limits come from the WHO Indoor Air Quality Guidelines (2010). <a href='https://github.com/AnshulModi007/band-kamra'>Source and citations on GitHub</a>">
     Model BAM/BfR chamber test se calibrate kiya gaya hai, aur seemaayein WHO Indoor Air Quality Guidelines (2010) se hain.
     <a href="https://github.com/AnshulModi007/band-kamra">Source aur citations GitHub par</a>
   </p>
@@ -373,7 +383,7 @@
 
 <a class="dock" id="dock" href="#verdict" aria-hidden="true" tabindex="-1">
   <span class="n" id="dock-n">—</span>
-  <span class="t"><span id="dock-unit">minute baad khatra</span><br>Sabse zyada <b id="dock-peak">—</b> ppm</span>
+  <span class="t" data-en="<span id='dock-unit'>minutes to danger</span><br>Peak <b id='dock-peak'>—</b> ppm"><span id="dock-unit">minute baad khatra</span><br>Sabse zyada <b id="dock-peak">—</b> ppm</span>
 </a>
 
 <script>
@@ -394,6 +404,26 @@ const VENT_LABELS = {
 };
 
 const $ = id => document.getElementById(id);
+
+/* ---------- language: Hinglish by default, English for everyone else ---------- */
+let LANG = (() => { try { return localStorage.getItem("bk-lang") === "en" ? "en" : "hi"; } catch { return "hi"; } })();
+const tx = (hi, en) => LANG === "en" ? en : hi;
+const VENT_EN = { sealed: "Sealed", closed: "Door and window shut", window_ajar: "Window ajar", window_open: "Window open" };
+const ventLabel = k => tx(VENT_LABELS[k], VENT_EN[k]);
+function applyLang(lang) {
+  LANG = lang;
+  try { localStorage.setItem("bk-lang", lang); } catch {}
+  document.documentElement.lang = lang === "en" ? "en" : "hi";
+  document.querySelectorAll("[data-en]").forEach(el => {
+    if (el.dataset.hi == null) el.dataset.hi = el.innerHTML;
+    el.innerHTML = lang === "en" ? el.dataset.en : el.dataset.hi;
+  });
+  document.querySelectorAll(".lang-switch button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  $("vent-label").textContent = ventLabel(VENT_KEYS[+$("vent").value]);
+  $("a-play").textContent = anim.playing ? tx("⏸ Pause", "⏸ Pause") : "▶ Play";
+  if (last) render(last);
+  validate();
+}
 let chart = null;
 
 /* ---------- threshold lines drawn straight onto the canvas ---------- */
@@ -479,14 +509,14 @@ function drawChart(hours, ppm, low, high, smoulder) {
           displayColors: false,
           filter: i => i.datasetIndex === 2,
           callbacks: {
-            title: i => `${i[0].label} ghante baad`,
+            title: i => tx(`${i[0].label} ghante baad`, `after ${i[0].label} h`),
             label: i => `${Math.round(i.parsed.y)} ppm`
           }
         }
       },
       scales: {
         x: {
-          title: {display:true, text:"ghante", color:"#b9b09c", font:{family:"Mukta", size:13}},
+          title: {display:true, text:tx("ghante", "hours"), color:"#b9b09c", font:{family:"Mukta", size:13}},
           grid: {color:"rgba(51,56,90,.6)"},
           ticks: {color:"#b9b09c", maxTicksLimit:9, font:{family:"Mukta", size:13}}
         },
@@ -509,7 +539,7 @@ function drawBars(comparison, active) {
     const pct = Math.max((v / max) * 100, 1.5);
     const color = v >= 400 ? "var(--danger)" : v >= 87 ? "var(--warn)" : "var(--safe)";
     return `<div class="bar-row ${key === active ? "active" : ""}">
-      <span class="name">${VENT_LABELS[key]}</span>
+      <span class="name">${ventLabel(key)}</span>
       <span class="track"><span class="fill" style="width:${pct}%;background:${color}"></span></span>
       <span class="ppm">${v}</span>
     </div>`;
@@ -521,32 +551,42 @@ function drawDesign(d) {
   const pct = gap == null ? 100 : Math.min(gap / d.window_width_cm, 1) * 100;
   $("d-gap").style.width = pct + "%";
   $("d-gap").className = "gap" + (d.achievable ? "" : " over");
-  $("d-cap").textContent = `poori khuli · ${d.window_width_cm} cm`;
+  $("d-cap").textContent = tx(`poori khuli: ${d.window_width_cm} cm`, `fully open: ${d.window_width_cm} cm`);
 
   if (gap == null) {
-    $("d-say").innerHTML = `Bahar andar jitna hi garam hai, isliye khidki se hawa
-      apne aap nahi chalegi. <b>Angithi bujha dein.</b>`;
+    $("d-say").innerHTML = tx(`Bahar andar jitna hi garam hai, isliye khidki se hawa
+      apne aap nahi chalegi. <b>Angithi bujha dein.</b>`,
+      `It is as warm outside as inside, so air will not flow through the window on its own. <b>Put the angithi out.</b>`);
   } else if (d.achievable) {
-    $("d-say").innerHTML = `WHO ki ${d.target_ppm} ppm limit ke andar rehne ke liye
+    $("d-say").innerHTML = tx(`WHO ki ${d.target_ppm} ppm limit ke andar rehne ke liye
       is kamre ko <b>${d.required_ach} air changes/ghanta</b> chahiye — yaani
       ${d.window_width_cm} × ${d.window_height_cm} cm ki khidki kam se kam
-      <b>${gap} cm</b> khuli. Isse kahin aasaan: <b>sone se pehle angithi bujha dein.</b>`;
+      <b>${gap} cm</b> khuli. Isse kahin aasaan: <b>sone se pehle angithi bujha dein.</b>`,
+      `To stay under the WHO ${d.target_ppm} ppm limit, this room needs <b>${d.required_ach} air changes an hour</b>:
+      a ${d.window_width_cm} × ${d.window_height_cm} cm window open at least <b>${gap} cm</b>.
+      Far easier: <b>put the angithi out before you sleep.</b>`);
   } else {
-    $("d-say").innerHTML = `WHO ki ${d.target_ppm} ppm limit ke liye
+    $("d-say").innerHTML = tx(`WHO ki ${d.target_ppm} ppm limit ke liye
       <b>${d.required_ach} air changes/ghanta</b> chahiye — <b>poori khidki kholne
       par bhi itni hawa nahi milti</b> (${gap} cm chahiye, khidki ${d.window_width_cm} cm
-      ki hai). <b>Angithi bujha dein.</b>`;
+      ki hai). <b>Angithi bujha dein.</b>`,
+      `The WHO ${d.target_ppm} ppm limit needs <b>${d.required_ach} air changes an hour</b>, and
+      <b>even a fully open window does not give that much air</b> (${gap} cm needed, the window is
+      ${d.window_width_cm} cm). <b>Put the angithi out.</b>`);
   }
-  $("d-note").textContent = `Mass balance ulta chalaya, phir stack effect (BS 5925)
+  $("d-note").textContent = tx(`Mass balance ulta chalaya, phir stack effect (BS 5925)
     se khidki ka gap nikala: andar ${d.t_in_c}°C, bahar ${d.t_out_c}°C. Jitni zyada
     thand, utni tez garam hawa upar se nikalti hai — isliye thandi raat mein
-    chhota gap bhi zyada kaam karta hai.`;
+    chhota gap bhi zyada kaam karta hai.`,
+    `The mass balance was run backwards for the air change needed, then the stack effect (BS 5925)
+    gave the window gap: ${d.t_in_c}°C inside, ${d.t_out_c}°C outside. The colder it is, the faster
+    warm air leaves at the top, so on a cold night even a small gap does a lot.`);
 }
 
 const INPUT_NAMES = {
-  ach_multiplier: "Kamre ki hawa",
-  burn_rate_kg_h: "Jalne ki raftaar",
-  emission_factor_g_kg: "Emission factor"
+  ach_multiplier: ["Kamre ki hawa", "Room air exchange"],
+  burn_rate_kg_h: ["Jalne ki raftaar", "Burn rate"],
+  emission_factor_g_kg: ["Emission factor", "Emission factor"]
 };
 
 function drawTornado(sens) {
@@ -556,7 +596,7 @@ function drawTornado(sens) {
   $("tor").innerHTML = rows.map(r => {
     const lo = Math.min(r.peak_at_low, r.peak_at_high);
     const hi = Math.max(r.peak_at_low, r.peak_at_high);
-    return `<span>${INPUT_NAMES[r.input]}</span>
+    return `<span>${tx(...INPUT_NAMES[r.input])}</span>
       <span class="tor-track" title="${lo}–${hi} ppm">
         <span class="tor-bar" style="left:${x(lo)};width:calc(${x(hi)} - ${x(lo)})"></span>
         <span class="tor-mid" style="left:${x(sens.baseline_peak_ppm)}"></span>
@@ -567,11 +607,11 @@ function drawTornado(sens) {
 /* ---------- the night, animated: every frame is the model's own number ---------- */
 const OPENING = {sealed: 0, closed: 0, window_ajar: 0.25, window_open: 1};
 const LEVELS = [
-  [800, "800 ppm se upar", "var(--danger)"],
-  [400, "Emergency star (400) paar", "var(--danger)"],
-  [87,  "WHO 15-min seema paar", "var(--warn)"],
-  [30,  "WHO 1-ghanta seema paar", "var(--warn)"],
-  [0,   "Hawa saaf", "var(--safe)"]
+  [800, ["800 ppm se upar", "Above 800 ppm"], "var(--danger)"],
+  [400, ["Emergency star (400) paar", "Past emergency level (400)"], "var(--danger)"],
+  [87,  ["WHO 15-min seema paar", "Past WHO 15-min limit"], "var(--warn)"],
+  [30,  ["WHO 1-ghanta seema paar", "Past WHO 1-hour limit"], "var(--warn)"],
+  [0,   ["Hawa saaf", "Air clean"], "var(--safe)"]
 ];
 const anim = {raw: null, d: null, pos: 0, playing: false, parts: [], t: 0, last: 0,
               stars: Array.from({length: 26}, () => [Math.random(), Math.random() * .8, Math.random()])};
@@ -631,7 +671,7 @@ function drawRoom(dt) {
   }
   g.globalAlpha = 1;
   g.fillStyle = "#8fb7ff"; g.font = "600 13px Mukta, system-ui";
-  g.fillText(`Bahar ${d.tOut}°C`, x1 + wall + 8, H - 34);
+  g.fillText(`${tx("Bahar", "Outside")} ${d.tOut}°C`, x1 + wall + 8, H - 34);
 
   // Room interior, then the well-mixed haze over it.
   g.fillStyle = "#211a14"; g.fillRect(x0, y0, x1 - x0, y1 - y0);
@@ -718,7 +758,7 @@ function drawRoom(dt) {
   }
 
   g.fillStyle = "#c9bcae"; g.font = "600 13px Mukta, system-ui";
-  g.fillText(`Andar ${d.tIn}°C`, x0 + 8, y0 + 18);
+  g.fillText(`${tx("Andar", "Inside")} ${d.tIn}°C`, x0 + 8, y0 + 18);
 
   readouts(t, ppm);
 }
@@ -729,7 +769,7 @@ function readouts(t, ppm) {
   $("a-ppm").textContent = Math.round(ppm);
   const [, label, col] = LEVELS.find(([lv]) => ppm >= lv);
   const chip = $("a-level");
-  chip.textContent = label; chip.style.color = col; chip.style.border = `1px solid ${col}`;
+  chip.textContent = tx(label[0], label[1]); chip.style.color = col; chip.style.border = `1px solid ${col}`;
 }
 
 function animLoop(ts) {
@@ -775,7 +815,8 @@ function render(data) {
   v.className = data.headline.severity;
   // say which room this answer is for, and flash when it changes, so a similar-looking answer is never mistaken for a stale one
   const L = +$("length_m").value, Wd = +$("width_m").value, Ht = +$("height_m").value;
-  const forText = `${L} × ${Wd} × ${Ht} m kamra (${+(L * Wd * Ht).toFixed(1)} m³), ${+$("fuel_mass_kg").value} kg koyla, ${VENT_LABELS[VENT_KEYS[+$("vent").value]].toLowerCase()}, bahar ${+$("t_out_c").value}°C`;
+  const forText = tx(`${L} × ${Wd} × ${Ht} m kamra (${+(L * Wd * Ht).toFixed(1)} m³), ${+$("fuel_mass_kg").value} kg koyla, ${ventLabel(VENT_KEYS[+$("vent").value]).toLowerCase()}, bahar ${+$("t_out_c").value}°C`,
+    `${L} × ${Wd} × ${Ht} m room (${+(L * Wd * Ht).toFixed(1)} m³), ${+$("fuel_mass_kg").value} kg coal, ${ventLabel(VENT_KEYS[+$("vent").value]).toLowerCase()}, ${+$("t_out_c").value}°C outside`);
   if ($("v-for").textContent && $("v-for").textContent !== forText) { void v.offsetWidth; v.classList.add("flash"); }
   $("v-for").textContent = forText;
 
@@ -783,16 +824,16 @@ function render(data) {
   showClock(crossing ? crossing.minutes : data.crossings["87"] ? data.crossings["87"].minutes : null, !!crossing);
   if (crossing) {
     countTo($("v-number"), crossing.minutes);
-    $("v-unit").textContent = "minute baad khatra";
+    $("v-unit").textContent = tx("minute baad khatra", "minutes to danger");
   } else if (data.crossings["87"]) {
     countTo($("v-number"), data.crossings["87"].minutes);
-    $("v-unit").textContent = "minute baad hawa kharab";
+    $("v-unit").textContent = tx("minute baad hawa kharab", "minutes to unhealthy air");
   } else {
     countTo($("v-number"), data.peak_ppm);
-    $("v-unit").textContent = "ppm · limit ke andar";
+    $("v-unit").textContent = tx("ppm, limit ke andar", "ppm, within the limit");
   }
 
-  $("v-hi").textContent = data.headline.hi;
+  $("v-hi").textContent = tx(data.headline.hi, data.headline.en);
   $("v-en").textContent = data.headline.en;
   $("v-peak").textContent = data.peak_ppm;
   last = data;
@@ -810,10 +851,10 @@ function render(data) {
   const u = data.uncertainty;
   if (crossing && u.minutes_p10 != null && u.minutes_p90 != null) {
     $("v-range").textContent =
-      `${u.samples} simulations mein ${u.minutes_p10} se ${u.minutes_p90} minute`;
+      tx(`${u.samples} simulations mein ${u.minutes_p10} se ${u.minutes_p90} minute`, `${u.minutes_p10} to ${u.minutes_p90} minutes across ${u.samples} simulations`);
   } else if (u.share_reaching_target > 0) {
     $("v-range").textContent =
-      `${Math.round(u.share_reaching_target * 100)}% simulations mein 400 ppm paar`;
+      tx(`${Math.round(u.share_reaching_target * 100)}% simulations mein 400 ppm paar`, `Passes 400 ppm in ${Math.round(u.share_reaching_target * 100)}% of simulations`);
   } else {
     $("v-range").textContent = "";
   }
@@ -821,17 +862,20 @@ function render(data) {
   const sm = data.smouldering;
   drawChart(data.curve.hours, data.curve.ppm, u.band_low_ppm, u.band_high_ppm, sm.ppm);
   $("s-note").textContent = sm.hours_above_400 > 0
-    ? `Sulagne wale case mein hawa ${sm.hours_above_400} ghante 400 ppm se upar rehti hai
+    ? tx(`Sulagne wale case mein hawa ${sm.hours_above_400} ghante 400 ppm se upar rehti hai
        (seedhe jalne mein ${sm.constant_hours_above_400}), aur sabse zyada CO
-       ${sm.peak_hour} ghante baad — gehri neend ke samay.`
+       ${sm.peak_hour} ghante baad — gehri neend ke samay.`,
+       `If the coal smoulders, the air stays above 400 ppm for ${sm.hours_above_400} hours
+       (${sm.constant_hours_above_400} with a steady burn), and CO peaks ${sm.peak_hour} hours in, during deep sleep.`)
     : "";
   drawTornado(data.sensitivity);
   drawBars(data.comparison, data.ventilation);
   drawDesign(data.design);
   const gap = data.design && data.design.window_gap_cm;
   $("chk-window").firstChild.textContent = gap && data.design.achievable
-    ? `Khidki kam se kam ${Math.ceil(gap)} cm khuli chhodi`
-    : "Khidki thodi khuli chhodi";
+    ? tx(`Khidki kam se kam ${Math.ceil(gap)} cm khuli chhodi`, `Left the window open at least ${Math.ceil(gap)} cm`)
+    : tx("Khidki thodi khuli chhodi", "Left the window a little open");
+  $("chk-window").lastChild.textContent = tx("Band kamre mein hawa ka raasta chahiye.", "A closed room needs a way for air to get in.");
   setAnim(data);
 }
 
@@ -847,11 +891,11 @@ function showError(title, text) {
 
 /* ---------- check the inputs before asking the server ---------- */
 const FIELDS = {
-  length_m:     { name: "Lambai",  unit: "m" },
-  width_m:      { name: "Chaudai", unit: "m" },
-  height_m:     { name: "Unchai",  unit: "m" },
-  fuel_mass_kg: { name: "Koyla",   unit: "kg" },
-  t_out_c:      { name: "Bahar ka taapmaan", unit: "°C" },
+  length_m:     { name: ["Lambai", "Length"],  unit: "m" },
+  width_m:      { name: ["Chaudai", "Width"], unit: "m" },
+  height_m:     { name: ["Unchai", "Height"],  unit: "m" },
+  fuel_mass_kg: { name: ["Koyla", "Coal"],   unit: "kg" },
+  t_out_c:      { name: ["Bahar ka taapmaan", "Outside temperature"], unit: "°C" },
 };
 function validate() {
   let bad = [];
@@ -863,8 +907,8 @@ function validate() {
     el.setAttribute("aria-invalid", String(!ok));
     if (ok) { if (hint) hint.remove(); continue; }
     if (!hint) { hint = document.createElement("div"); hint.className = "hint"; el.parentElement.appendChild(hint); }
-    hint.textContent = `${lo} se ${hi} ${f.unit} ke beech likhein`;
-    bad.push(f.name);
+    hint.textContent = tx(`${lo} se ${hi} ${f.unit} ke beech likhein`, `Enter ${lo} to ${hi} ${f.unit}`);
+    bad.push(tx(...f.name));
   }
   return bad;
 }
@@ -885,8 +929,9 @@ async function check() {
 
   const bad = validate();
   if (bad.length) {
-    showError(`${bad.join(", ")} sahi nahi ${bad.length > 1 ? "hain" : "hai"}.`,
-      "Band Kamra ghar ke ek kamre ke liye bana hai: lambai aur chaudai 0.5–20 m, unchai 1.5–10 m, koyla 0.05–20 kg. Laal box theek karein, jawab apne aap aa jayega.");
+    showError(tx(`${bad.join(", ")} sahi nahi ${bad.length > 1 ? "hain" : "hai"}.`, `Check ${bad.join(", ").toLowerCase()}.`),
+      tx("Band Kamra ghar ke ek kamre ke liye bana hai: lambai aur chaudai 0.5–20 m, unchai 1.5–10 m, koyla 0.05–20 kg. Laal box theek karein, jawab apne aap aa jayega.",
+        "Band Kamra is made for one room of a home: length and width 0.5–20 m, height 1.5–10 m, coal 0.05–20 kg. Fix the red box and the answer updates by itself."));
     return;
   }
 
@@ -897,11 +942,11 @@ async function check() {
       body: JSON.stringify(body)
     });
     const data = await res.json();
-    if (!data.ok) { showError("Yeh value nahi chalegi.", data.error); return; }
+    if (!data.ok) { showError(tx("Yeh value nahi chalegi.", "That value will not work."), data.error); return; }
     $("error").hidden = true;
     render(data);
   } catch (err) {
-    showError("Server tak nahi pahunch paaye.", "Internet check karke page dobara kholein (Ctrl+Shift+R).");
+    showError(tx("Server tak nahi pahunch paaye.", "Could not reach the server."), tx("Internet check karke page dobara kholein (Ctrl+Shift+R).", "Check your internet connection and reload the page (Ctrl+Shift+R)."));
   }
 }
 
@@ -912,7 +957,7 @@ function checkSoon() {
 
 /* ---------- wiring ---------- */
 $("vent").addEventListener("input", e => {
-  $("vent-label").textContent = VENT_LABELS[VENT_KEYS[+e.target.value]];
+  $("vent-label").textContent = ventLabel(VENT_KEYS[+e.target.value]);
   checkSoon();
 });
 
@@ -944,8 +989,10 @@ function litMinutes() {
 }
 function clockText(total) {
   const h = Math.floor(total / 60) % 24, m = total % 60;
+  const hm = `${h % 12 || 12}:${String(m).padStart(2, "0")}`;
+  if (LANG === "en") return `${hm} ${h < 12 ? "am" : "pm"}`;
   const part = h < 4 ? "raat" : h < 12 ? "subah" : h < 17 ? "dopahar" : h < 19 ? "shaam" : "raat";
-  return `${part} ${h % 12 || 12}:${String(m).padStart(2, "0")} baje`;
+  return `${part} ${hm} baje`;
 }
 function showClock(minutes, danger) {
   const el = $("v-clock");
@@ -954,7 +1001,8 @@ function showClock(minutes, danger) {
   el.innerHTML = "";
   const b = document.createElement("b");
   b.textContent = clockText(litMinutes() + minutes);
-  el.append(`${clockText(litMinutes())} angithi jalayi, toh `, b,
+  if (LANG === "en") el.append(`Lit at ${clockText(litMinutes())}, the air turns ${danger ? "dangerous" : "unhealthy"} by `, b, ".");
+  else el.append(`${clockText(litMinutes())} angithi jalayi, toh `, b,
              danger ? " tak hawa khatarnak ho jayegi." : " tak hawa kharab ho jayegi.");
 }
 $("lit_at").addEventListener("input", () => {
@@ -983,6 +1031,12 @@ function pageUrl() {
 function shareText() {
   if (!last) return "";
   const L = +$("length_m").value, W = +$("width_m").value, c = last.crossings["400"] || last.crossings["800"];
+  if (LANG === "en") {
+    const what = c
+      ? `In a closed ${L} x ${W} m room with a coal angithi burning, the air turns dangerous in just ${c.minutes} minutes (by ${clockText(litMinutes() + c.minutes)}).`
+      : `Even in a ${L} x ${W} m room, an angithi makes carbon monoxide, which you can't see or smell.`;
+    return `${what} Put the angithi out before you sleep and keep a window a little open.\nCheck your room: ${pageUrl()}`;
+  }
   const what = c
     ? `${L} x ${W} m ke band kamre mein angithi jalakar sone par sirf ${c.minutes} minute mein hawa khatarnak ho jaati hai (${clockText(litMinutes() + c.minutes)} tak).`
     : `${L} x ${W} m ke kamre mein bhi angithi se carbon monoxide banti hai, jo na dikhti hai na sungh mein aati hai.`;
@@ -999,6 +1053,9 @@ $("checklist").addEventListener("change", () => {
   const boxes = [...document.querySelectorAll("#checklist input")];
   $("ready").hidden = !boxes.every(b => b.checked);
 });
+
+document.querySelectorAll(".lang-switch button").forEach(b => b.addEventListener("click", () => applyLang(b.dataset.lang)));
+if (LANG === "en") applyLang("en");
 
 check();
 </script>
