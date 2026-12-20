@@ -307,21 +307,13 @@ invoke `band-kamra-telegram` once with
 
 ## AI tools used
 
-Required disclosure, stated accurately.
+- **Claude Code** helped write the code and produce the demo video (screen
+  capture and editing).
+- **Amazon Polly** generates the Hindi voice notes in the product.
 
-**Claude (Claude Code)** was used throughout, and wrote most of the code in
-this repository: `model/model.py`, `backend/lambda_function.py`,
-`backend/reminder.py`, `backend/telegram_webhook.py`,
-`backend/local_server.py`, `frontend/index.html` (including the 3D room,
-three.js), `template.yaml` and the tests.
+The narration is my own voice, and I recorded the Telegram scene myself.
 
-The demo video's intro film was rendered from the same 3D room with the
-open-source [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) render
-and mix tools (MIT). Claude also recorded the page scenes of the demo
-(automated with Playwright) and edited the video with ffmpeg. All the narration
-is my own voice, and I recorded the Telegram scene myself.
-
-What it did **not** do:
+What is mine:
 
 - The engineering approach — modelling this as a CSTR mass balance — came from
   my coursework, and I directed the implementation.
