@@ -317,7 +317,9 @@ three.js), `template.yaml` and the tests.
 
 The demo video's intro film was rendered from the same 3D room with the
 open-source [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) render
-and mix tools (MIT). The narration is my own voice.
+and mix tools (MIT). Claude also recorded the page scenes of the demo
+(automated with Playwright) and edited the video with ffmpeg. All the narration
+is my own voice, and I recorded the Telegram scene myself.
 
 What it did **not** do:
 

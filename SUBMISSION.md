@@ -89,7 +89,7 @@ All of it is one AWS SAM template (`template.yaml`), deployed in ap-south-1 (Mum
 
 - **Claude (Claude Code, by Anthropic)** wrote most of the code: the model, the three Lambda handlers, the web page including the 3D room, the SAM template, the tests and the architecture diagram. It also helped me plan and debug.
   - The modelling approach (CSTR mass balance), the calibration decision, and the choice of what to warn about and how were mine. I directed the work and checked the physics.
-- **Lemo-Opuscar** (open-source film tools, MIT licence) was used, driven by Claude, to render the 3D intro film. **The narration is my own voice.**
+- **Lemo-Opuscar** (open-source film tools, MIT licence) was used, driven by Claude, to render the 3D intro film. Claude also recorded the screen scenes of the demo (automated with Playwright) and edited the video with ffmpeg. **All the narration is my own voice**, and I recorded the Telegram scene myself.
 - **Amazon Polly** generates the Hindi voice notes inside the product.
 
 ## Team
