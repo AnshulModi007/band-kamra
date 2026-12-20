@@ -1,6 +1,6 @@
 # Band Kamra — Winter Hacks submission
 
-*Copy each section into the matching field of the submission form. Fill the `[ ]` link first.*
+*Copy each section into the matching field of the submission form.*
 
 ---
 
@@ -14,7 +14,7 @@ Tells you, in Hindi, how many minutes a closed room with a burning angithi takes
 
 ## Links
 
-- **Demo video (under 3 min):** [ YouTube link ]
+- **Demo video (under 3 min):** https://youtu.be/XGL8_s1Zgx4
 - **Live web page:** http://band-kamra-web-anshul.s3-website.ap-south-1.amazonaws.com
 - **Telegram bot:** https://t.me/Band_Kamra_bot
 - **Repository:** https://github.com/AnshulModi007/band-kamra

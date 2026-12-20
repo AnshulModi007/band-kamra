@@ -8,7 +8,7 @@ Built for WeMakeDevs x AWS Winter Hacks, 17–20 December 2026.
 > teaching and warning tool built on a published physical model. If you can
 > afford a CO alarm, buy one.
 
-**Try it:** [web page](http://band-kamra-web-anshul.s3-website.ap-south-1.amazonaws.com) · [Telegram bot](https://t.me/Band_Kamra_bot) · [demo video (under 3 min)](#)
+**Try it:** [web page](http://band-kamra-web-anshul.s3-website.ap-south-1.amazonaws.com) · [Telegram bot](https://t.me/Band_Kamra_bot) · [demo video (under 3 min)](https://youtu.be/XGL8_s1Zgx4)
 · [🔊 listen to a real voice note](docs/sample-voice-note.mp3) (16 s, Hindi)
 
 ![The web page: the answer for a closed bedroom, and the same night in 3D](docs/screenshot.png)
