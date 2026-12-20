@@ -81,7 +81,7 @@ All of it is one AWS SAM template (`template.yaml`), deployed in ap-south-1 (Mum
 - Measure a real angithi's burn rate and a real room's air leakage with a low-cost CO sensor. The sensitivity analysis says these two inputs matter most.
 - Make the closed-room leak rate depend on the indoor–outdoor temperature difference.
 - Validate against a second published experiment.
-- A WhatsApp share button, since that's how safety messages actually travel in families.
+- Voice notes in more regional languages (Punjabi, Bhojpuri) for the states where angithis are most common.
 
 > Band Kamra is a warning and teaching tool, not a substitute for a CO detector. If you can afford a CO alarm, buy one.
 
